@@ -1,0 +1,123 @@
+import * as SecureStore from 'expo-secure-store';
+import { useSyncExternalStore } from 'react';
+
+import type { SignInResult, Student, Tokens } from '@/types/auth';
+
+import { ApiError, apiFetch } from './api';
+import { getFirebaseIdToken, googleSignInAvailable } from './google-sign-in';
+import { SignInError } from './sign-in-error';
+
+// The backend's session. The refresh token is kept in the phone's encrypted
+// storage; the short-lived access token only in memory.
+
+type Session = { refreshToken: string; user: Student };
+
+const KEY = 'session-v1';
+let session: Session | null = null;
+let access: { token: string; expiresAt: number } | null = null;
+let refreshing: Promise<string> | null = null;
+let writes: Promise<unknown> = Promise.resolve();
+const listeners = new Set<() => void>();
+
+function setSession(next: Session | null, tokens?: Tokens) {
+  session = next;
+  access = tokens ? { token: tokens.accessToken, expiresAt: Date.now() + tokens.expiresIn * 1000 } : next && access;
+  listeners.forEach((l) => l());
+  // One write at a time, so an older session can never replace a newer one.
+  writes = writes
+    .then(() => (next ? SecureStore.setItemAsync(KEY, JSON.stringify(next)) : SecureStore.deleteItemAsync(KEY)))
+    .catch((error) => console.warn('Could not save the session', error));
+}
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+const getStudent = () => session?.user ?? null;
+
+/** The signed-in student, or null. */
+export const useStudent = () => useSyncExternalStore(subscribe, getStudent, getStudent);
+
+/** Restores the saved session. Works offline; the profile is then checked in the background. */
+export async function loadSession() {
+  if (!googleSignInAvailable || session) return;
+  try {
+    const saved = await SecureStore.getItemAsync(KEY);
+    if (!saved) return;
+    session = JSON.parse(saved) as Session;
+    listeners.forEach((l) => l());
+  } catch (error) {
+    console.warn('Could not read the saved session', error);
+    return;
+  }
+  authFetch<Student>('/auth/me')
+    .then((user) => session && setSession({ ...session, user }))
+    .catch(() => {}); // Offline, or signed out by a rejected refresh.
+}
+
+/** Returns the student, or null if they closed Google's account chooser. Throws SignInError. */
+export async function signInWithGoogle(): Promise<Student | null> {
+  const idToken = await getFirebaseIdToken();
+  if (!idToken) return null;
+  try {
+    const { user, ...tokens } = await apiFetch<SignInResult>('/auth/firebase', jsonPost({ idToken }));
+    setSession({ refreshToken: tokens.refreshToken, user }, tokens);
+    return user;
+  } catch (error) {
+    throw new SignInError(error instanceof ApiError ? 'server' : 'network', error);
+  }
+}
+
+/** Signs out on this phone at once, even offline, and tells the backend if it can. */
+export function signOut() {
+  const refreshToken = session?.refreshToken;
+  setSession(null);
+  if (refreshToken) apiFetch('/auth/logout', jsonPost({ refreshToken })).catch(() => {});
+}
+
+/** apiFetch for routes that need a signed-in student. Renews the access token when needed. */
+export async function authFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const send = (token: string) =>
+    apiFetch<T>(path, { ...init, headers: { ...init?.headers, Authorization: `Bearer ${token}` } });
+
+  const usable = access && access.expiresAt - Date.now() > 30_000;
+  const token = usable ? access!.token : await refresh();
+  try {
+    return await send(token);
+  } catch (error) {
+    if (!usable || !(error instanceof ApiError) || error.status !== 401) throw error;
+    return send(await refresh());
+  }
+}
+
+// Refresh tokens work once, so simultaneous requests must share one refresh.
+function refresh(): Promise<string> {
+  refreshing ??= renew().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
+async function renew(): Promise<string> {
+  const current = session;
+  if (!current) throw new ApiError('/auth/refresh', 401);
+  try {
+    const tokens = await apiFetch<Tokens>('/auth/refresh', jsonPost({ refreshToken: current.refreshToken }));
+    // Signed out, or in as someone else, while this was running.
+    if (session?.refreshToken !== current.refreshToken) throw new ApiError('/auth/refresh', 401);
+    setSession({ ...session, refreshToken: tokens.refreshToken }, tokens);
+    return tokens.accessToken;
+  } catch (error) {
+    const rejected = error instanceof ApiError && error.status === 401;
+    if (rejected && session?.refreshToken === current.refreshToken) setSession(null);
+    throw error;
+  }
+}
+
+const jsonPost = (body: object): RequestInit => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});

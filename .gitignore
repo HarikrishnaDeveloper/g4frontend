@@ -43,3 +43,9 @@ example
 /android
 
 .env
+
+# Firebase app config (this repo is public) and any server credentials
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+*firebase-adminsdk*.json

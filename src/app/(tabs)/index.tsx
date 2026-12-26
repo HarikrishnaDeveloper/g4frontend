@@ -71,7 +71,7 @@ export default function PracticeScreen() {
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>Practice</Text>
           <Text style={styles.sub}>
-            {data.length} subjects · {questions.toLocaleString()} questions · {earned} ★
+            {questions.toLocaleString()} questions · {earned} ★
           </Text>
         </View>
         <LanguageToggle />

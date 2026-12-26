@@ -6,22 +6,32 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { OpeningScreen } from '@/components/opening-screen';
 import { UI } from '@/constants/ui';
+import { api } from '@/lib/api';
 import { loadSession } from '@/lib/auth';
 import { loadStore } from '@/lib/store';
 
 SplashScreen.preventAutoHideAsync();
 
+// Started as the app's code loads, before anything is drawn.
+const firstContent = api.categories();
+const hideSplash = () => SplashScreen.hide();
+
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
   const [opening, setOpening] = useState(true);
-  const endOpening = useCallback(() => setOpening(false), []);
+  const endOpening = useCallback(() => {
+    hideSplash(); // In case the logo image never reported being shown.
+    setOpening(false);
+  }, []);
 
   useEffect(() => {
-    Promise.all([loadStore(), loadSession()]).then(() => {
-      setReady(true);
-      SplashScreen.hideAsync();
-    });
+    Promise.all([loadStore(), loadSession()]).then(() => setReady(true));
   }, []);
+
+  useEffect(() => {
+    // Ready before the student opens the Previous Year tab.
+    if (!opening) api.papers().catch(() => {});
+  }, [opening]);
 
   if (!ready) return null;
 
@@ -35,7 +45,7 @@ export default function RootLayout() {
         <Stack.Screen name="test/[id]" options={{ gestureEnabled: false }} />
       </Stack>
       {/* The first screen loads underneath while the logo shows. */}
-      {opening && <OpeningScreen onDone={endOpening} />}
+      {opening && <OpeningScreen waitFor={firstContent} onShown={hideSplash} onDone={endOpening} />}
     </GestureHandlerRootView>
   );
 }

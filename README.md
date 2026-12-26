@@ -10,9 +10,15 @@ npm start
 
 See the README in the parent folder for how to reach the backend from a phone or emulator.
 
+## Student accounts
+
+Accounts are optional. Students can use Google, or an email and password (`register`, `sign-in`, `check-email` and
+`forgot-password` in `src/app`). Emailed links open pages on the backend, so its `PUBLIC_URL` must be reachable from
+the phone. Email sign-in also works in Expo Go, and in the browser until the page is reloaded.
+
 ## Firebase and Google sign-in (Android)
 
-Sign-in is optional; practice works without an account. The flow is Google → Firebase → Firebase ID token →
+The flow is Google → Firebase → Firebase ID token →
 `POST /api/auth/firebase` on our backend, which returns its own tokens. The refresh token is kept in encrypted
 storage (`expo-secure-store`). It does not work in Expo Go or a browser, only in an installed build.
 

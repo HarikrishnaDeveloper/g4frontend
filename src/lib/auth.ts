@@ -1,10 +1,11 @@
 import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
 
 import type { SignInResult, Student, Tokens } from '@/types/auth';
 
 import { ApiError, apiFetch } from './api';
-import { getFirebaseIdToken, googleSignInAvailable } from './google-sign-in';
+import { getFirebaseIdToken } from './google-sign-in';
 import { SignInError } from './sign-in-error';
 
 // The backend's session. The refresh token is kept in the phone's encrypted
@@ -24,6 +25,7 @@ function setSession(next: Session | null, tokens?: Tokens) {
   access = tokens ? { token: tokens.accessToken, expiresAt: Date.now() + tokens.expiresIn * 1000 } : next && access;
   listeners.forEach((l) => l());
   // One write at a time, so an older session can never replace a newer one.
+  if (Platform.OS === 'web') return;
   writes = writes
     .then(() => (next ? SecureStore.setItemAsync(KEY, JSON.stringify(next)) : SecureStore.deleteItemAsync(KEY)))
     .catch((error) => console.warn('Could not save the session', error));
@@ -42,7 +44,8 @@ export const useStudent = () => useSyncExternalStore(subscribe, getStudent, getS
 
 /** Restores the saved session. Works offline; the profile is then checked in the background. */
 export async function loadSession() {
-  if (!googleSignInAvailable || session) return;
+  // The browser version, for development only, has no encrypted storage.
+  if (Platform.OS === 'web' || session) return;
   try {
     const saved = await SecureStore.getItemAsync(KEY);
     if (!saved) return;
@@ -61,12 +64,37 @@ export async function loadSession() {
 export async function signInWithGoogle(): Promise<Student | null> {
   const idToken = await getFirebaseIdToken();
   if (!idToken) return null;
+  return startSession('/auth/firebase', { idToken });
+}
+
+export const signInWithEmail = (email: string, password: string) => startSession('/auth/login', { email, password });
+
+// These three succeed whether or not the email has an account, so the app
+// cannot tell the student which. Emails contain links to the backend's pages.
+export const register = (name: string, email: string, password: string) =>
+  post<void>('/auth/register', { name, email, password });
+export const resendVerification = (email: string) => post<void>('/auth/resend-verification', { email });
+export const requestPasswordReset = (email: string) => post<void>('/auth/forgot-password', { email });
+
+async function startSession(path: string, body: object): Promise<Student> {
+  const { user, ...tokens } = await post<SignInResult>(path, body);
+  setSession({ refreshToken: tokens.refreshToken, user }, tokens);
+  return user;
+}
+
+const REASONS: Record<string, ConstructorParameters<typeof SignInError>[0]> = {
+  INVALID_LOGIN: 'invalid-login',
+  EMAIL_NOT_VERIFIED: 'unverified',
+  RATE_LIMITED: 'rate-limited',
+};
+
+/** A request made by a form: failures become a SignInError the form can show. */
+async function post<T>(path: string, body: object): Promise<T> {
   try {
-    const { user, ...tokens } = await apiFetch<SignInResult>('/auth/firebase', jsonPost({ idToken }));
-    setSession({ refreshToken: tokens.refreshToken, user }, tokens);
-    return user;
+    return await apiFetch<T>(path, jsonPost(body));
   } catch (error) {
-    throw new SignInError(error instanceof ApiError ? 'server' : 'network', error);
+    if (!(error instanceof ApiError)) throw new SignInError('network', error);
+    throw new SignInError(REASONS[error.code ?? ''] ?? 'server', error);
   }
 }
 

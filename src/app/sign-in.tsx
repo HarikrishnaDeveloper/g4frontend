@@ -1,0 +1,67 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useRef, useState } from 'react';
+
+import { EMAIL_INPUT, ErrorBox, Field, FormScreen, isEmail, TextLink, useSubmit, type FieldRef } from '@/components/form';
+import { Button } from '@/components/ui/button';
+import { signInWithEmail } from '@/lib/auth';
+import { SignInError } from '@/lib/sign-in-error';
+
+export default function SignInScreen() {
+  const params = useLocalSearchParams<{ email?: string }>();
+  const [email, setEmail] = useState(params.email ?? '');
+  const [password, setPassword] = useState('');
+  const [unverified, setUnverified] = useState(false);
+  const passwordInput = useRef<FieldRef>(null);
+  const ready = isEmail(email) && password.length > 0;
+
+  const { busy, error, submit } = useSubmit(async () => {
+    if (!ready) return;
+    setUnverified(false);
+    try {
+      await signInWithEmail(email.trim(), password);
+    } catch (e) {
+      setUnverified(e instanceof SignInError && e.reason === 'unverified');
+      throw e;
+    }
+    router.dismissTo('/account');
+  });
+
+  return (
+    <FormScreen title="Sign in">
+      <Field
+        {...EMAIL_INPUT}
+        value={email}
+        onChangeText={setEmail}
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => passwordInput.current?.focus()}
+      />
+      <Field
+        ref={passwordInput}
+        label="Password"
+        secureTextEntry
+        autoCapitalize="none"
+        autoComplete="current-password"
+        maxLength={128}
+        value={password}
+        onChangeText={setPassword}
+        returnKeyType="go"
+        onSubmitEditing={submit}
+      />
+      <ErrorBox message={error} />
+      {unverified && (
+        <Button
+          label="Send a new confirmation email"
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/check-email', params: { email: email.trim(), kind: 'verify', send: '1' } })}
+        />
+      )}
+      <Button label="Sign in" onPress={submit} loading={busy} disabled={!ready} />
+      <TextLink
+        label="Forgot password?"
+        onPress={() => router.push({ pathname: '/forgot-password', params: { email: email.trim() } })}
+      />
+      <TextLink label="New here? Create an account" onPress={() => router.replace('/register')} />
+    </FormScreen>
+  );
+}

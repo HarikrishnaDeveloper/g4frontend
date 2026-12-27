@@ -34,7 +34,15 @@
       "@react-native-firebase/app",
       "@react-native-google-signin/google-signin",
       "@react-native-firebase/auth",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "kotlinVersion": "2.4.0"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

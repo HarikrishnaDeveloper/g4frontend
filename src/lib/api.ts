@@ -1,14 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 import type { Category, Paper, PaperDetail, StageDetail } from '@/types/api';
 
-// The Android emulator reaches the host machine through 10.0.2.2.
-// On a physical phone, set EXPO_PUBLIC_API_URL to your computer's LAN address.
-const DEFAULT_URL =
-  Platform.OS === 'android' ? 'http://10.0.2.2:4000/api' : 'http://localhost:4000/api';
+/** While developing, the backend runs on the computer that serves the app, so a phone finds it by itself. */
+function developmentUrl() {
+  const host = Constants.expoConfig?.hostUri?.split(':')[0] ?? '';
+  if (/^\d+(\.\d+){3}$/.test(host) && host !== '127.0.0.1') return `http://${host}:4000/api`;
+  // The Android emulator reaches this computer through 10.0.2.2.
+  return Platform.OS === 'android' ? 'http://10.0.2.2:4000/api' : 'http://localhost:4000/api';
+}
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL || DEFAULT_URL;
+// eas.json sets the address for real builds.
+const API_URL = process.env.EXPO_PUBLIC_API_URL || developmentUrl();
 
 /** The API answered, but with an error status. */
 export class ApiError extends Error {
@@ -79,6 +84,8 @@ export const api = {
   categories: () => cached<Category[]>('/categories', savedList),
   stage: (topicId: string, stage: number) =>
     cached<StageDetail>(`/topics/${encodeURIComponent(topicId)}/stages/${stage}`),
+  /** Makes the next request ask the server again. */
+  forgetLists: () => ['/categories', '/papers'].forEach((path) => cache.delete(path)),
   papers: () => cached<Paper[]>('/papers', savedList),
   paper: (id: string) => cached<PaperDetail>(`/papers/${encodeURIComponent(id)}`),
 };

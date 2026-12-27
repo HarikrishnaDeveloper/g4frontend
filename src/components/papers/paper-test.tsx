@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { BackHandler, Modal, ScrollView, StyleSheet, View } from 'react-native';
@@ -15,12 +15,14 @@ import { Pressable } from '@/components/ui/pressable';
 import { Text } from '@/components/ui/text';
 import { MARKS_PER_QUESTION, formatClock, formatMarks } from '@/constants/exam';
 import { UI } from '@/constants/ui';
+import { useGutter } from '@/hooks/use-gutter';
 import { playSound } from '@/lib/sounds';
 import { finishPaper, saveDraft, useStore, type PaperDraft } from '@/lib/store';
 import type { Letter, PaperDetail } from '@/types/api';
 
 export function PaperTest({ paper, initial }: { paper: PaperDetail; initial: PaperDraft }) {
   const insets = useSafeAreaInsets();
+  const gutter = useGutter(20);
   const { language } = useStore();
   const { questions } = paper;
   const [draft, setDraft] = useState(initial);
@@ -140,7 +142,7 @@ export function PaperTest({ paper, initial }: { paper: PaperDetail; initial: Pap
 
   return (
     <View style={styles.screen}>
-      <SafeAreaView edges={['top']} style={styles.header}>
+      <SafeAreaView edges={['top']} style={[styles.header, gutter]}>
         <View style={styles.row}>
           <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Leave and resume later">
             <Ionicons name="close" size={24} color={UI.grey} />
@@ -174,7 +176,7 @@ export function PaperTest({ paper, initial }: { paper: PaperDetail; initial: Pap
         </View>
       </SafeAreaView>
 
-      <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={[styles.body, gutter]} showsVerticalScrollIndicator={false}>
         <QuestionCard
           question={question}
           language={language}
@@ -185,7 +187,7 @@ export function PaperTest({ paper, initial }: { paper: PaperDetail; initial: Pap
         {revealed && <PaperNote question={question} year={paper.year} />}
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: 14 + insets.bottom }]}>
+      <View style={[styles.footer, gutter, { paddingBottom: 14 + insets.bottom }]}>
         {exam && (
           <View style={styles.tools}>
             <Pressable
@@ -211,7 +213,7 @@ export function PaperTest({ paper, initial }: { paper: PaperDetail; initial: Pap
 
       <Modal visible={paletteOpen} transparent animationType="slide" statusBarTranslucent onRequestClose={() => setPaletteOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setPaletteOpen(false)} accessibilityLabel="Close question list" />
-        <View style={[styles.sheet, { paddingBottom: 20 + insets.bottom }]}>
+        <View style={[styles.sheet, gutter, { paddingBottom: 20 + insets.bottom }]}>
           <Text style={styles.sheetTitle}>
             {answered} of {questions.length} answered
           </Text>
@@ -261,7 +263,7 @@ function Count({ value, label, color }: { value: number; label: string; color: s
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: UI.bg },
-  header: { paddingHorizontal: 18, paddingTop: 8 },
+  header: { paddingTop: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { flex: 1, fontSize: 15.5, fontWeight: '700', color: UI.text },
   clock: { fontSize: 13.5, fontWeight: '700', color: UI.text, backgroundColor: UI.subtle, borderRadius: UI.radius, paddingVertical: 6, paddingHorizontal: 10, fontVariant: ['tabular-nums'], overflow: 'hidden' },
@@ -271,14 +273,14 @@ const styles = StyleSheet.create({
   topic: { flex: 1, fontSize: 12.5, color: UI.grey },
   palette: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: UI.radius, paddingVertical: 7, paddingHorizontal: 10, backgroundColor: UI.accentSoft },
   paletteText: { fontSize: 12.5, fontWeight: '700', color: UI.accent, fontVariant: ['tabular-nums'] },
-  body: { paddingHorizontal: 22, paddingTop: 20, paddingBottom: 24 },
-  footer: { paddingHorizontal: 18, paddingTop: 12, gap: 12, borderTopWidth: 1, borderTopColor: UI.border },
+  body: { paddingTop: 20, paddingBottom: 24 },
+  footer: { paddingTop: 12, gap: 12, borderTopWidth: 1, borderTopColor: UI.border },
   tools: { flexDirection: 'row', justifyContent: 'space-between' },
   tool: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   toolText: { fontSize: 13.5, fontWeight: '600', color: UI.accent },
 
   backdrop: { flex: 1, backgroundColor: 'rgba(17,17,17,0.45)' },
-  sheet: { padding: 20, backgroundColor: UI.bg },
+  sheet: { paddingTop: 20, backgroundColor: UI.bg },
   sheetTitle: { fontSize: 17, fontWeight: '700', color: UI.text, marginBottom: 14 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   cell: { width: 44, height: 44, borderRadius: UI.radius, borderWidth: 1.5, borderColor: UI.border, alignItems: 'center', justifyContent: 'center' },
@@ -294,5 +296,5 @@ const styles = StyleSheet.create({
   counts: { flexDirection: 'row', gap: 38 },
   countValue: { fontSize: 24, fontWeight: '800' },
   countLabel: { fontSize: 13, color: UI.grey, marginTop: 2 },
-  resultActions: { alignSelf: 'stretch', gap: 10, marginTop: 36 },
+  resultActions: { width: '100%', maxWidth: 440, gap: 10, marginTop: 36 },
 });

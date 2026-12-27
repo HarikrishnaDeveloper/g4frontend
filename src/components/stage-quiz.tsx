@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
@@ -14,6 +14,7 @@ import { LanguageToggle } from '@/components/ui/language-toggle';
 import { Pressable } from '@/components/ui/pressable';
 import { Text } from '@/components/ui/text';
 import { UI } from '@/constants/ui';
+import { useGutter } from '@/hooks/use-gutter';
 import { localName } from '@/lib/language';
 import { starsFor } from '@/lib/progress';
 import { playSound } from '@/lib/sounds';
@@ -24,6 +25,7 @@ const LEVEL = { EASY: 'Easy', MEDIUM: 'Medium', HARD: 'Hard' } as const;
 
 export function StageQuiz({ detail }: { detail: StageDetail }) {
   const insets = useSafeAreaInsets();
+  const gutter = useGutter(20);
   const { language, stars: saved } = useStore();
   const { questions } = detail;
 
@@ -134,7 +136,7 @@ export function StageQuiz({ detail }: { detail: StageDetail }) {
   const right = picked === question.answer;
   return (
     <View style={styles.screen}>
-      <SafeAreaView edges={['top']} style={styles.header}>
+      <SafeAreaView edges={['top']} style={[styles.header, gutter]}>
         <View style={styles.topRow}>
           <Pressable onPress={() => setLeaving(true)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Leave stage">
             <Ionicons name="close" size={24} color={UI.grey} />
@@ -154,7 +156,7 @@ export function StageQuiz({ detail }: { detail: StageDetail }) {
         </View>
       </SafeAreaView>
 
-      <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={[styles.body, gutter]} showsVerticalScrollIndicator={false}>
         <QuestionCard
           question={question}
           language={language}
@@ -166,14 +168,14 @@ export function StageQuiz({ detail }: { detail: StageDetail }) {
       </ScrollView>
 
       {checked ? (
-        <View style={[styles.footer, { paddingBottom: 16 + insets.bottom, backgroundColor: right ? UI.greenSoft : UI.redSoft }]}>
+        <View style={[styles.footer, gutter, { paddingBottom: 16 + insets.bottom, backgroundColor: right ? UI.greenSoft : UI.redSoft }]}>
           <Text style={[styles.verdict, { color: right ? UI.green : UI.red }]} accessibilityLiveRegion="polite">
             {right ? 'Correct!' : picked ? `Not quite. The answer is ${question.answer}.` : `Skipped. The answer is ${question.answer}.`}
           </Text>
           <Button label={index === questions.length - 1 ? 'Finish' : 'Continue'} onPress={next} />
         </View>
       ) : (
-        <View style={[styles.footer, { paddingBottom: 16 + insets.bottom }]}>
+        <View style={[styles.footer, gutter, { paddingBottom: 16 + insets.bottom }]}>
           <Pressable onPress={() => check(null)} hitSlop={8} style={{ alignSelf: 'center' }} accessibilityRole="button">
             <Text style={styles.skip}>Skip this question</Text>
           </Pressable>
@@ -200,15 +202,15 @@ export function StageQuiz({ detail }: { detail: StageDetail }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: UI.bg },
-  header: { paddingHorizontal: 18, paddingTop: 8 },
+  header: { paddingTop: 8 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   track: { flex: 1, height: 9, borderRadius: 5, backgroundColor: UI.border, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 5, backgroundColor: UI.accent },
   metaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 14 },
   tag: { flexShrink: 1, fontSize: 12, fontWeight: '700', color: UI.accent, backgroundColor: UI.accentSoft, paddingVertical: 5, paddingHorizontal: 10, borderRadius: UI.radius, overflow: 'hidden' },
-  meta: { fontSize: 12, fontWeight: '600', color: UI.grey },
-  body: { paddingHorizontal: 22, paddingTop: 20, paddingBottom: 24 },
-  footer: { paddingHorizontal: 22, paddingTop: 12, gap: 12, borderTopWidth: 1, borderTopColor: UI.border },
+  meta: { flexShrink: 0, fontSize: 12, fontWeight: '600', color: UI.grey },
+  body: { paddingTop: 20, paddingBottom: 24 },
+  footer: { paddingTop: 12, gap: 12, borderTopWidth: 1, borderTopColor: UI.border },
   skip: { fontSize: 13.5, fontWeight: '600', color: UI.grey },
   verdict: { fontSize: 15.5, fontWeight: '700' },
 });

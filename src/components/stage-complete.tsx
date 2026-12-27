@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -25,6 +25,7 @@ import { Pressable } from '@/components/ui/pressable';
 import { Text } from '@/components/ui/text';
 import { COLORS } from '@/constants/colors';
 import { UI } from '@/constants/ui';
+import { useGutter } from '@/hooks/use-gutter';
 import { playSound } from '@/lib/sounds';
 
 // The celebration plays out on a timeline (ms after the screen opens): the
@@ -86,6 +87,7 @@ type Props = {
 
 export function StageComplete({ stars, correct: correctCount, total, stageNumber, topicName, elapsedSeconds, onNext, onRetry, onBack, onReview, bottomInset }: Props) {
   const reduceMotion = useReducedMotion();
+  const gutter = useGutter(18);
   const wrong = total - correctCount;
   const finale = finaleAt(stars);
   const [unlocked, setUnlocked] = useState(reduceMotion);
@@ -143,7 +145,7 @@ export function StageComplete({ stars, correct: correctCount, total, stageNumber
           </SafeAreaView>
         </LinearGradient>
 
-        <View style={styles.body}>
+        <View style={[styles.body, gutter]}>
           <Animated.View entering={FadeInDown.delay(250).springify().damping(14)} style={[styles.card, styles.scoreCard]}>
             <ProgressRing percent={accuracy} size={104} strokeWidth={11} color={COLORS.purple} trackColor={COLORS.purpleSoft}>
               <Text style={styles.ringValue}>{accuracy}%</Text>
@@ -173,7 +175,7 @@ export function StageComplete({ stars, correct: correctCount, total, stageNumber
         </View>
       </ScrollView>
 
-      <Animated.View entering={FadeInDown.delay(reduceMotion ? 0 : finale).duration(350)} style={[styles.actions, { paddingBottom: 16 + bottomInset }]}>
+      <Animated.View entering={FadeInDown.delay(reduceMotion ? 0 : finale).duration(350)} style={[styles.actions, gutter, { paddingBottom: 16 + bottomInset }]}>
         {onNext ? (
           <PulseButton label={`Continue to Stage ${stageNumber + 1}`} onPress={onNext} skip={reduceMotion} />
         ) : stars === 0 ? (
@@ -397,7 +399,7 @@ const styles = StyleSheet.create({
 
   hero: { borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden', paddingBottom: 56 },
   heroInner: { alignItems: 'center', paddingHorizontal: 22, paddingTop: 10 },
-  stagePill: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14 },
+  stagePill: { maxWidth: '100%', backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14 },
   stagePillText: { color: COLORS.white, fontSize: 12.5, fontWeight: '700', letterSpacing: 0.2 },
   mascot: { marginTop: 10, alignItems: 'center', justifyContent: 'center' },
   mascotHalo: { position: 'absolute', width: 120, height: 120, borderRadius: 60, backgroundColor: 'rgba(255,255,255,0.14)' },
@@ -409,7 +411,7 @@ const styles = StyleSheet.create({
   title: { color: COLORS.white, fontSize: 30, fontWeight: '800', marginTop: 8, letterSpacing: -0.4 },
   subtitle: { color: 'rgba(255,255,255,0.85)', fontSize: 14, fontWeight: '500', marginTop: 4, textAlign: 'center' },
 
-  body: { paddingHorizontal: 18, marginTop: -40, gap: 12 },
+  body: { marginTop: -40, gap: 12 },
   card: {
     backgroundColor: COLORS.white,
     borderRadius: UI.radius,
@@ -437,7 +439,7 @@ const styles = StyleSheet.create({
   newPillText: { fontSize: 10.5, fontWeight: '900', color: '#5A02C2', letterSpacing: 0.6 },
 
 
-  actions: { paddingHorizontal: 18, paddingTop: 12, gap: 10, backgroundColor: COLORS.loginBg },
+  actions: { paddingTop: 12, gap: 10, backgroundColor: COLORS.loginBg },
   btnPrimary: { borderRadius: UI.radius, paddingVertical: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   btnPrimaryText: { fontSize: 16, fontWeight: '800', color: COLORS.white },
   btnSecondary: {

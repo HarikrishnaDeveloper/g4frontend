@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useState, type ReactNode } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { LanguageToggle } from '@/components/ui/language-toggle';
 import { Pressable } from '@/components/ui/pressable';
 import { Text } from '@/components/ui/text';
 import { UI } from '@/constants/ui';
+import { useGutter } from '@/hooks/use-gutter';
 import { useStore } from '@/lib/store';
 import type { Letter, PaperQuestion, PracticeQuestion } from '@/types/api';
 
@@ -36,13 +37,14 @@ const RESULT = {
 
 export function ReviewList({ title, items, onClose }: { title: string; items: ReviewItem[]; onClose: () => void }) {
   const insets = useSafeAreaInsets();
+  const gutter = useGutter(20);
   const { language } = useStore();
   const [filter, setFilter] = useState<Filter>('all');
   const shown = useMemo(() => items.filter((i) => filter === 'all' || resultOf(i) === filter), [items, filter]);
 
   return (
     <View style={styles.screen}>
-      <SafeAreaView edges={['top']} style={styles.header}>
+      <SafeAreaView edges={['top']} style={[styles.header, gutter]}>
         <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={24} color={UI.text} />
         </Pressable>
@@ -64,7 +66,7 @@ export function ReviewList({ title, items, onClose }: { title: string; items: Re
         data={shown}
         keyExtractor={(i) => i.id}
         initialNumToRender={4}
-        contentContainerStyle={{ padding: 20, paddingBottom: 32 + insets.bottom }}
+        contentContainerStyle={[gutter, { paddingTop: 20, paddingBottom: 32 + insets.bottom }]}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={<Text style={styles.empty}>Nothing here. Well done!</Text>}
         renderItem={({ item }) => {
@@ -86,7 +88,7 @@ export function ReviewList({ title, items, onClose }: { title: string; items: Re
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: UI.bg },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 10 },
   title: { flex: 1, fontSize: 19, fontWeight: '700', color: UI.text },
   number: { fontSize: 13, fontWeight: '700', color: UI.grey, marginBottom: 10 },
   separator: { height: 1, backgroundColor: UI.border, marginVertical: 26 },

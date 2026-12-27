@@ -1,4 +1,4 @@
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -11,6 +11,7 @@ import { Pressable } from '@/components/ui/pressable';
 import { Text } from '@/components/ui/text';
 import { MARKS_PER_QUESTION, SECONDS_PER_QUESTION, formatMarks } from '@/constants/exam';
 import { UI } from '@/constants/ui';
+import { useGutter } from '@/hooks/use-gutter';
 import { useLoad } from '@/hooks/use-load';
 import { api } from '@/lib/api';
 import { playSound } from '@/lib/sounds';
@@ -26,6 +27,7 @@ export default function PaperScreen() {
   const { data: paper, error, reload } = useLoad(id, () => api.paper(id));
   const { drafts, papers } = useStore();
   const [mode, setMode] = useState<TestMode>('exam');
+  const gutter = useGutter(22);
   const [restarting, setRestarting] = useState(false);
 
   if (!paper) return <LoadState error={error} onRetry={reload} onBack={() => router.back()} />;
@@ -54,7 +56,7 @@ export default function PaperScreen() {
 
   return (
     <View style={styles.screen}>
-      <SafeAreaView edges={['top']} style={styles.hero}>
+      <SafeAreaView edges={['top']} style={[styles.hero, gutter]}>
         <Pressable onPress={() => router.back()} hitSlop={12} style={styles.back} accessibilityRole="button" accessibilityLabel="Back">
           <Ionicons name="chevron-back" size={24} color={UI.text} />
         </Pressable>
@@ -71,7 +73,7 @@ export default function PaperScreen() {
         </View>
       </SafeAreaView>
 
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.body, gutter]} showsVerticalScrollIndicator={false}>
         {!paper.finalKey && (
           <Text style={styles.notice}>
             Answers here come from TNPSC’s first key. The final key for this paper is not available, so a few may differ.
@@ -155,13 +157,13 @@ export default function PaperScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: UI.bg },
-  hero: { paddingHorizontal: 22, paddingBottom: 18, borderBottomWidth: 1, borderBottomColor: UI.border },
+  hero: { paddingBottom: 18, borderBottomWidth: 1, borderBottomColor: UI.border },
   back: { width: 36, height: 36, marginLeft: -8, marginTop: 6, marginBottom: 8, alignItems: 'center', justifyContent: 'center' },
   eyebrow: { fontSize: 13, color: UI.grey },
   title: { fontSize: 25, fontWeight: '700', color: UI.text, letterSpacing: -0.4, marginTop: 4 },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   fact: { fontSize: 13, color: UI.grey, borderWidth: 1, borderColor: UI.border, borderRadius: UI.radius, paddingVertical: 6, paddingHorizontal: 10 },
-  body: { padding: 22, paddingBottom: 40 },
+  body: { paddingTop: 22, paddingBottom: 40 },
   notice: { fontSize: 13.5, lineHeight: 20, color: UI.text, backgroundColor: UI.subtle, borderRadius: UI.radius, padding: 12, marginBottom: 14, overflow: 'hidden' },
   best: { fontSize: 14, fontWeight: '700', color: UI.accent },
   resume: { backgroundColor: UI.accentSoft, borderRadius: UI.radius, padding: 16, marginTop: 14 },

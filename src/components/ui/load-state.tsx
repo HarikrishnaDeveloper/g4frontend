@@ -21,6 +21,16 @@ export function LoadState({ error, onRetry, onBack }: { error: boolean; onRetry:
   );
 }
 
+/** In place of a list that has nothing in it yet. */
+export function EmptyState({ children, onRetry }: { children: string; onRetry: () => void }) {
+  return (
+    <View style={styles.fill}>
+      <Text style={styles.text}>{children}</Text>
+      <Button label="Check again" variant="secondary" onPress={onRetry} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   fill: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 32, backgroundColor: UI.bg },
   text: { fontSize: 15, color: UI.grey, textAlign: 'center' },

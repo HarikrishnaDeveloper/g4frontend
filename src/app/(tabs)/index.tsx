@@ -7,7 +7,7 @@ import { AccountButton } from '@/components/account-button';
 import { FilterTabs } from '@/components/practice/filter-tabs';
 import { SubjectCarousel } from '@/components/practice/subject-carousel';
 import { LanguageToggle } from '@/components/ui/language-toggle';
-import { LoadState } from '@/components/ui/load-state';
+import { EmptyState, LoadState } from '@/components/ui/load-state';
 import { Text } from '@/components/ui/text';
 import { categoryIcon, shortName } from '@/constants/categories';
 import { UI } from '@/constants/ui';
@@ -54,6 +54,10 @@ export default function PracticeScreen() {
       progress: progress.percent,
     }));
 
+  const refresh = () => {
+    api.forgetLists();
+    reload();
+  };
   const open = (id: string) => {
     playSound('open');
     router.push({ pathname: '/category/[id]', params: { id } });
@@ -78,8 +82,12 @@ export default function PracticeScreen() {
         <AccountButton />
       </SafeAreaView>
       <FilterTabs tabs={FILTERS} value={filter} onChange={setFilter} />
-      {/* Remount on filter so the carousel starts at the first match. */}
-      <SubjectCarousel key={filter} subjects={cards} onOpen={open} onContinue={playNext} />
+      {cards.length === 0 ? (
+        <EmptyState onRetry={refresh}>No questions here yet. Please check back soon.</EmptyState>
+      ) : (
+        // Remount on filter so the carousel starts at the first match.
+        <SubjectCarousel key={filter} subjects={cards} onOpen={open} onContinue={playNext} />
+      )}
     </View>
   );
 }

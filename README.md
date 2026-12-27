@@ -8,7 +8,11 @@ cp .env.example .env
 npm start
 ```
 
-See the README in the parent folder for how to reach the backend from a phone or emulator.
+Install **Expo Go** on the phone, join the same Wi-Fi as this computer and scan the QR code. Everything except Google
+sign-in works there. The app finds the backend on this computer by itself, so keep it running on port 4000.
+
+The first start is slow; later ones reuse a cache, so add `-c` only when something is stale. If Metro stops without an
+error, the computer has run out of memory: close other programs. `metro.config.js` limits it to two worker processes.
 
 ## Student accounts
 
@@ -42,13 +46,11 @@ memory and disk, and a phone with USB debugging or an emulator with Google Play.
 
 ```sh
 npx expo run:android          # generates android/, builds and installs
-npx expo start --dev-client   # later runs, when only JavaScript changed
 ```
 
 Do not edit `android/` by hand; it is generated. Run `npx expo prebuild --clean` after changing `google-services.json`.
 
-A phone cannot reach `localhost`. Set `EXPO_PUBLIC_API_URL` in `.env` to this computer's address, or with USB run
-`adb reverse tcp:4000 tcp:4000` and use `http://localhost:4000/api`. Release builds need an `https://` address.
+Release builds need an `https://` address in `EXPO_PUBLIC_API_URL`.
 
 ### Build with EAS
 
@@ -57,9 +59,9 @@ EAS does not receive git-ignored files, so upload `google-services.json` as a fi
 ```sh
 npx eas-cli@latest login
 npx eas-cli@latest init
-npx eas-cli@latest env:set --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility sensitive --environment development --environment preview --environment production
-npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value https://your-api.example/api --visibility plaintext --environment development
-npx eas-cli@latest build --profile development --platform android
+npx eas-cli@latest env:set --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility sensitive --environment preview --environment production
+npx eas-cli@latest build --profile preview --platform android      # an APK to install
+npx eas-cli@latest build --profile production --platform android   # an AAB for the Play Store
 ```
 
 If `init` says it cannot edit the config, add the project ID it prints to `app.json` under `expo.extra.eas.projectId`.

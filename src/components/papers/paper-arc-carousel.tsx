@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { memo, useCallback, useRef, useState } from "react";
 import {
@@ -48,13 +48,15 @@ const TICK_LEN = 12;
 const TICK_DEGREES = 14;
 const CARD_LEFT = DIAL_X + TICK_INNER + TICK_LEN + 12; // cards start clear of the dial
 const CARD_RIGHT = 14;
+const MAX_WIDTH = 460;
 
 // Previous-year papers on a vertical arc (wheel picker style): the centred
 // card sits upright on the right; cards above and below tilt and curve away
 // to the left as if riding the rim of a wheel. The dial in the arc's hollow
 // marks the position and opens the active paper.
 export function PaperArcCarousel({ papers }: { papers: PaperSummary[] }) {
-  const { width } = useWindowDimensions();
+  // On a tablet the arc keeps its phone size, so the cards stay close to the dial.
+  const width = Math.min(useWindowDimensions().width, MAX_WIDTH);
   const [height, setHeight] = useState(0);
   const scrollY = useSharedValue(0);
   const [active, setActive] = useState(0);
@@ -97,7 +99,7 @@ export function PaperArcCarousel({ papers }: { papers: PaperSummary[] }) {
 
   return (
     <View
-      style={{ flex: 1 }}
+      style={{ flex: 1, width, alignSelf: "center" }}
       onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
     >
       {height > 0 && (

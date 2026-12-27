@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PaperArcCarousel } from '@/components/papers/paper-arc-carousel';
 import { FilterTabs } from '@/components/practice/filter-tabs';
-import { LoadState } from '@/components/ui/load-state';
+import { EmptyState, LoadState } from '@/components/ui/load-state';
 import { Text } from '@/components/ui/text';
 import { UI } from '@/constants/ui';
 import { useLoad } from '@/hooks/use-load';
@@ -27,6 +27,10 @@ export default function PreviousYearScreen() {
 
   if (!data) return <LoadState error={error} onRetry={reload} />;
 
+  const refresh = () => {
+    api.forgetLists();
+    reload();
+  };
   const shown = data
     .filter((p) => filter === 'all' || p.subject === filter)
     .map((p) => ({ ...p, best: best[p.id]?.correct ?? null, inProgress: !!drafts[p.id] }));
@@ -40,7 +44,11 @@ export default function PreviousYearScreen() {
         </Text>
       </SafeAreaView>
       <FilterTabs tabs={FILTERS} value={filter} onChange={setFilter} />
-      <PaperArcCarousel key={filter} papers={shown} />
+      {shown.length === 0 ? (
+        <EmptyState onRetry={refresh}>No papers here yet. Please check back soon.</EmptyState>
+      ) : (
+        <PaperArcCarousel key={filter} papers={shown} />
+      )}
     </View>
   );
 }

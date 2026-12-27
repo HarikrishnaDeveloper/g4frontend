@@ -108,16 +108,16 @@ function Ring({ pulse, delay }: { pulse: SharedValue<number>; delay: number }) {
 const styles = StyleSheet.create({
   screen: { ...StyleSheet.absoluteFill, zIndex: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: SPLASH.background },
   orbTop: { position: 'absolute', top: -110, right: -90, width: 280, height: 280, borderRadius: 140, backgroundColor: 'rgba(255,255,255,0.1)' },
-  orbBottom: { position: 'absolute', bottom: -120, left: -100, width: 300, height: 300, borderRadius: 150, backgroundColor: 'rgba(178,107,255,0.16)' },
+  orbBottom: { position: 'absolute', bottom: -120, left: -100, width: 300, height: 300, borderRadius: 150, backgroundColor: 'rgba(225,78,5,0.18)' },
   logoBox: { width: LOGO_SIZE, height: LOGO_SIZE, alignItems: 'center', justifyContent: 'center' },
   logoHalo: { position: 'absolute', width: LOGO_SIZE + 28, height: LOGO_SIZE + 28, borderRadius: 36, backgroundColor: 'rgba(255,255,255,0.12)' },
   logo: { width: LOGO_SIZE, height: LOGO_SIZE },
   ring: { ...StyleSheet.absoluteFill, borderRadius: 32, borderWidth: 2, borderColor: '#FFFFFF' },
   // Out of the layout, so the logo starts exactly in the centre.
   words: { position: 'absolute', top: '50%', left: 24, right: 24, marginTop: LOGO_SIZE / 2 - LIFT + 28, alignItems: 'center' },
-  eyebrow: { fontSize: 11.5, fontWeight: '700', letterSpacing: 2.2, color: 'rgba(233,216,255,0.85)', marginBottom: 4, textAlign: 'center' },
+  eyebrow: { fontSize: 11.5, fontWeight: '700', letterSpacing: 2.2, color: 'rgba(213,229,242,0.88)', marginBottom: 4, textAlign: 'center' },
   name: { fontSize: 30, fontWeight: '800', letterSpacing: -0.6, color: '#FFFFFF', textAlign: 'center' },
-  tagline: { fontSize: 15.5, color: '#E9D8FF', marginTop: 6, textAlign: 'center' },
+  tagline: { fontSize: 15.5, color: '#D5E5F2', marginTop: 6, textAlign: 'center' },
   track: { position: 'absolute', bottom: 72, width: 108, height: 4, borderRadius: 2, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.22)' },
   bar: { width: '100%', height: '100%', borderRadius: 2, backgroundColor: '#FFFFFF', transformOrigin: 'left' },
 });

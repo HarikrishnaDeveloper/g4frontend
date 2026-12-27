@@ -190,7 +190,7 @@ export default function PricingScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <LinearGradient colors={['#F6EEFF', '#FFFFFF']} style={styles.hero}>
+        <LinearGradient colors={['#EAF1F7', '#FFFFFF']} style={styles.hero}>
           <BlinkingMascot size={92} cheers={status?.isPremium ? 1 : 0} />
           <Text style={styles.title}>{status?.isPremium ? 'You are on Premium!' : 'Unlock Full Access'}</Text>
           <Text style={styles.sub}>

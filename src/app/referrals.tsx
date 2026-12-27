@@ -76,7 +76,7 @@ export default function ReferralsScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <LinearGradient colors={['#9B2CFF', UI.accent, '#5A02C2']} style={styles.hero}>
+        <LinearGradient colors={['#0D4C80', UI.accent, '#011C34']} style={styles.hero}>
           <BlinkingMascot size={82} cheers={cheers} />
           <View style={{ flex: 1 }}>
             <Text style={styles.heroTitle}>Share & Earn Together</Text>

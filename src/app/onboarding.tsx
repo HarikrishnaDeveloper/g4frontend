@@ -62,7 +62,7 @@ const isQuestion = (step: Step): step is Question => step in QUESTIONS;
 const isCentred = (step: Step) => step === 'intro' || step === 'ready';
 
 const MOVE_MS = 650;
-const CONFETTI = [UI.accent, '#B26BFF', '#D9B8FF', '#FFC83D', '#E05000'];
+const CONFETTI = [UI.accent, '#0D4C80', '#B9D3E8', '#FFC83D', UI.flame];
 
 function restoreAnswers(raw?: Record<string, string>): Partial<Record<Question, Choice>> {
   if (!raw) return {};

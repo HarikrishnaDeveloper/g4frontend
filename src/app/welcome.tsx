@@ -25,7 +25,7 @@ export default function WelcomeScreen() {
   return (
     <View style={styles.screen}>
       <LinearGradient
-        colors={['#F6EEFF', '#FFFFFF', '#FFFFFF']}
+        colors={['#EAF1F7', '#FFFFFF', '#FFFFFF']}
         locations={[0, 0.58, 1]}
         style={StyleSheet.absoluteFill}
       />
@@ -80,8 +80,8 @@ const styles = StyleSheet.create({
   badge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: UI.accentSoft, marginBottom: 18 },
   badgeText: { fontSize: 11.5, fontWeight: '800', letterSpacing: 1.1, color: UI.accent },
   mascotWrap: { alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-  haloOuter: { position: 'absolute', backgroundColor: 'rgba(129,3,251,0.06)' },
-  haloInner: { position: 'absolute', backgroundColor: 'rgba(129,3,251,0.09)' },
+  haloOuter: { position: 'absolute', backgroundColor: 'rgba(1,48,87,0.06)' },
+  haloInner: { position: 'absolute', backgroundColor: 'rgba(1,48,87,0.09)' },
   title: { fontSize: 32, fontWeight: '800', letterSpacing: -0.7, color: UI.text, textAlign: 'center', marginTop: 12 },
   sub: { fontSize: 16, lineHeight: 24, color: UI.grey, textAlign: 'center', marginTop: 8, maxWidth: 330 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 18 },

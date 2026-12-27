@@ -30,7 +30,7 @@ import { playSound } from '@/lib/sounds';
 import { useStore } from '@/lib/store';
 
 const PATH_INSET = 40; // horizontal padding around the stage path
-const HERO_COLORS = ['#9B2CFF', UI.accent, '#5A02C2'] as const;
+const HERO_COLORS = ['#0D4C80', UI.accent, '#011C34'] as const;
 const GOLD = '#FFE27A';
 
 export default function CategoryScreen() {

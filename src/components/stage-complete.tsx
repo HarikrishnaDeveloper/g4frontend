@@ -39,8 +39,8 @@ const STAR_START = 650;
 const STAR_GAP = 420;
 const finaleAt = (stars: number) => STAR_START + Math.max(stars, 1) * STAR_GAP + 120;
 
-const HERO_COLORS = ['#9B2CFF', COLORS.purple, '#5A02C2'] as const;
-const CONFETTI_COLORS = ['#FFFFFF', '#F3E9FF', '#D9B8FF', '#B26BFF', '#FFE27A'];
+const HERO_COLORS = ['#0D4C80', COLORS.purple, '#011C34'] as const;
+const CONFETTI_COLORS = ['#FFFFFF', '#EAF1F7', '#B9D3E8', '#E14E05', '#FFE27A'];
 
 const TITLES = ['Nice try!', 'Stage cleared!', 'Great job!', 'Perfect!'];
 const SUBTITLES = [
@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
   unlockTitle: { fontSize: 15, fontWeight: '800', color: COLORS.white },
   unlockSub: { fontSize: 12, color: 'rgba(255,255,255,0.85)', marginTop: 2, fontWeight: '500' },
   newPill: { backgroundColor: '#FFE27A', borderRadius: 999, paddingVertical: 4, paddingHorizontal: 9 },
-  newPillText: { fontSize: 10.5, fontWeight: '900', color: '#5A02C2', letterSpacing: 0.6 },
+  newPillText: { fontSize: 10.5, fontWeight: '900', color: '#011C34', letterSpacing: 0.6 },
 
 
   actions: { paddingTop: 12, gap: 10, backgroundColor: COLORS.loginBg },

@@ -96,7 +96,7 @@ export default function LeaderboardScreen() {
           </Animated.View>
 
           <Animated.View entering={enter(80)} style={styles.heroBanner}>
-            <LinearGradient colors={['#9B2CFF', UI.accent, '#5A02C2']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.heroGradient}>
+            <LinearGradient colors={['#0D4C80', UI.accent, '#011C34']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.heroGradient}>
               <BlinkingMascot size={74} cheers={data?.me?.rank === 1 ? 1 : 0} />
               <View style={styles.flex}>
                 <Text style={styles.heroTitle}>

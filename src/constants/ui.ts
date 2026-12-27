@@ -1,30 +1,30 @@
 // The app's single palette: white background, black text, grey secondary
-// text, and the violet from the app icon for buttons and anything highlighted.
-// Green/red are kept only to mark right and wrong answers, orange for the streak.
+// text, and the deep navy + orange bookmark from the Group 4 app icon.
+// Green/red are kept only to mark right and wrong answers.
 export const UI = {
   bg: '#FFFFFF',
-  subtle: '#F5F5F5',
+  subtle: '#F4F6F9',
 
-  text: '#111111',
-  grey: '#6B6B6B',
-  greyLight: '#9E9E9E',
+  text: '#0C1B2A',
+  grey: '#5A6776',
+  greyLight: '#94A0AD',
 
-  border: '#E6E6E6',
+  border: '#E2E8F0',
 
-  accent: '#8103FB',
-  accentPressed: '#6803E3',
-  accentSoft: '#F3E9FF',
+  accent: '#013057',
+  accentPressed: '#012240',
+  accentSoft: '#EAF1F7',
 
   green: '#1E8E4E',
   greenSoft: '#E9F6EE',
   red: '#D33A2C',
   redSoft: '#FDECEA',
 
-  /** The streak, and the bookmark in the logo. White text on it stays readable. */
-  flame: '#D14900',
+  /** The bookmark orange from the logo, also used for streaks. */
+  flame: '#E14E05',
 
   radius: 8,
 } as const;
 
 /** The background must match the native splash screen in app.json. */
-export const SPLASH = { background: '#6B04DC', gradient: ['#9B2CFF', '#6B04DC', '#33047F'] } as const;
+export const SPLASH = { background: '#013057', gradient: ['#0D4C80', '#013057', '#011C34'] } as const;

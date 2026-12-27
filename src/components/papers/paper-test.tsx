@@ -16,6 +16,7 @@ import { Text } from '@/components/ui/text';
 import { MARKS_PER_QUESTION, formatClock, formatMarks } from '@/constants/exam';
 import { UI } from '@/constants/ui';
 import { useGutter } from '@/hooks/use-gutter';
+import { useStudyTime } from '@/hooks/use-study-time';
 import { playSound } from '@/lib/sounds';
 import { finishPaper, saveDraft, useStore, type PaperDraft } from '@/lib/store';
 import type { Letter, PaperDetail } from '@/types/api';
@@ -23,6 +24,7 @@ import type { Letter, PaperDetail } from '@/types/api';
 export function PaperTest({ paper, initial }: { paper: PaperDetail; initial: PaperDraft }) {
   const insets = useSafeAreaInsets();
   const gutter = useGutter(20);
+  useStudyTime();
   const { language } = useStore();
   const { questions } = paper;
   const [draft, setDraft] = useState(initial);

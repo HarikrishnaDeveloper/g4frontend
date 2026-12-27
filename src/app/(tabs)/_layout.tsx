@@ -1,12 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { UI } from '@/constants/ui';
+import { useStore } from '@/lib/store';
 
 export default function TabsLayout() {
   // A fixed height stops the tab bar adding the bottom inset itself.
   const { bottom } = useSafeAreaInsets();
+  const { onboarded } = useStore();
+  if (!onboarded) return <Redirect href="/welcome" />;
 
   return (
     <Tabs
@@ -36,6 +39,15 @@ export default function TabsLayout() {
           title: 'Previous Year',
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? 'document-text' : 'document-text-outline'} size={22} color={color as string} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="leaderboard"
+        options={{
+          title: 'Leaderboard',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'trophy' : 'trophy-outline'} size={22} color={color as string} />
           ),
         }}
       />

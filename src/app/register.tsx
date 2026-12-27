@@ -2,8 +2,10 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 
 import { EMAIL_INPUT, ErrorBox, Field, FormScreen, isEmail, MIN_PASSWORD, TextLink, useSubmit, type FieldRef } from '@/components/form';
+import { GoogleSection } from '@/components/google-section';
 import { Button } from '@/components/ui/button';
 import { register } from '@/lib/auth';
+import { enterApp } from '@/lib/enter-app';
 
 export default function RegisterScreen() {
   const [name, setName] = useState('');
@@ -54,7 +56,8 @@ export default function RegisterScreen() {
         onSubmitEditing={submit}
       />
       <ErrorBox message={error} />
-      <Button label="Create account" onPress={submit} loading={busy} disabled={!ready} />
+      <Button size="large" label="Create account" onPress={submit} loading={busy} disabled={!ready} />
+      <GoogleSection onSignedIn={enterApp} />
       <TextLink label="Already have an account? Sign in" onPress={() => router.replace('/sign-in')} />
     </FormScreen>
   );

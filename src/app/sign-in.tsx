@@ -2,7 +2,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 
 import { EMAIL_INPUT, ErrorBox, Field, FormScreen, isEmail, TextLink, useSubmit, type FieldRef } from '@/components/form';
+import { GoogleSection } from '@/components/google-section';
 import { Button } from '@/components/ui/button';
+import { enterApp } from '@/lib/enter-app';
 import { signInWithEmail } from '@/lib/auth';
 import { SignInError } from '@/lib/sign-in-error';
 
@@ -23,11 +25,11 @@ export default function SignInScreen() {
       setUnverified(e instanceof SignInError && e.reason === 'unverified');
       throw e;
     }
-    router.dismissTo('/account');
+    enterApp();
   });
 
   return (
-    <FormScreen title="Sign in">
+    <FormScreen title="Enter your details">
       <Field
         {...EMAIL_INPUT}
         value={email}
@@ -56,11 +58,12 @@ export default function SignInScreen() {
           onPress={() => router.push({ pathname: '/check-email', params: { email: email.trim(), kind: 'verify', send: '1' } })}
         />
       )}
-      <Button label="Sign in" onPress={submit} loading={busy} disabled={!ready} />
+      <Button size="large" label="Sign in" onPress={submit} loading={busy} disabled={!ready} />
       <TextLink
         label="Forgot password?"
         onPress={() => router.push({ pathname: '/forgot-password', params: { email: email.trim() } })}
       />
+      <GoogleSection onSignedIn={enterApp} />
       <TextLink label="New here? Create an account" onPress={() => router.replace('/register')} />
     </FormScreen>
   );

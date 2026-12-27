@@ -15,6 +15,7 @@ import { Pressable } from '@/components/ui/pressable';
 import { Text } from '@/components/ui/text';
 import { UI } from '@/constants/ui';
 import { useGutter } from '@/hooks/use-gutter';
+import { useStudyTime } from '@/hooks/use-study-time';
 import { localName } from '@/lib/language';
 import { starsFor } from '@/lib/progress';
 import { playSound } from '@/lib/sounds';
@@ -26,6 +27,7 @@ const LEVEL = { EASY: 'Easy', MEDIUM: 'Medium', HARD: 'Hard' } as const;
 export function StageQuiz({ detail }: { detail: StageDetail }) {
   const insets = useSafeAreaInsets();
   const gutter = useGutter(20);
+  useStudyTime();
   const { language, stars: saved } = useStore();
   const { questions } = detail;
 

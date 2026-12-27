@@ -12,6 +12,8 @@ type Props = {
   variant?: ButtonVariant;
   loading?: boolean;
   disabled?: boolean;
+  /** For the few screens built around one or two big buttons. */
+  size?: 'large';
   style?: StyleProp<ViewStyle>;
 };
 
@@ -23,7 +25,7 @@ const LOOK: Record<ButtonVariant, { bg: string; pressed: string; border: string;
 
 // The app's one button: violet for the main action, outlined for the rest,
 // red only for actions that lose something (exit, cancel subscription).
-export function Button({ label, onPress, variant = 'primary', loading, disabled, style }: Props) {
+export function Button({ label, onPress, variant = 'primary', loading, disabled, size, style }: Props) {
   const look = LOOK[variant];
   const inactive = disabled || loading;
   return (
@@ -34,6 +36,7 @@ export function Button({ label, onPress, variant = 'primary', loading, disabled,
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       style={({ pressed }) => [
         styles.base,
+        size === 'large' && styles.large,
         { backgroundColor: pressed ? look.pressed : look.bg, borderColor: look.border },
         disabled && !loading && styles.disabled,
         style,
@@ -52,6 +55,7 @@ const styles = StyleSheet.create({
     borderRadius: UI.radius,
     borderWidth: 1,
   },
+  large: { minHeight: 54, borderRadius: 14 },
   disabled: { opacity: 0.45 },
   label: { fontSize: 15, fontWeight: '600' },
 });

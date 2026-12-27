@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
@@ -19,6 +19,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Confetti } from '@/components/confetti';
 import { BlinkingMascot } from '@/components/mascot/blinking-mascot';
 import { ProgressRing } from '@/components/progress-ring';
 import { Pressable } from '@/components/ui/pressable';
@@ -26,7 +27,10 @@ import { Text } from '@/components/ui/text';
 import { COLORS } from '@/constants/colors';
 import { UI } from '@/constants/ui';
 import { useGutter } from '@/hooks/use-gutter';
+import { useToday } from '@/hooks/use-today';
 import { playSound } from '@/lib/sounds';
+import { useStore } from '@/lib/store';
+import { currentStreak } from '@/lib/streak';
 
 // The celebration plays out on a timeline (ms after the screen opens): the
 // hero and Di pop in, the stars land one by one with a rising ding each, then
@@ -88,6 +92,7 @@ type Props = {
 export function StageComplete({ stars, correct: correctCount, total, stageNumber, topicName, elapsedSeconds, onNext, onRetry, onBack, onReview, bottomInset }: Props) {
   const reduceMotion = useReducedMotion();
   const gutter = useGutter(18);
+  const streak = currentStreak(useStore().days, useToday());
   const wrong = total - correctCount;
   const finale = finaleAt(stars);
   const [unlocked, setUnlocked] = useState(reduceMotion);
@@ -117,7 +122,7 @@ export function StageComplete({ stars, correct: correctCount, total, stageNumber
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 16 }}>
         <LinearGradient colors={HERO_COLORS} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
           <Sparkles />
-          {!reduceMotion && <Confetti delay={finale - 150} />}
+          {!reduceMotion && <Confetti delay={finale - 150} top={230} colors={CONFETTI_COLORS} />}
           <SafeAreaView edges={['top']} style={styles.heroInner}>
             <Animated.View entering={FadeInDown.duration(350)} style={styles.stagePill}>
               <Text style={styles.stagePillText} numberOfLines={1}>
@@ -158,8 +163,14 @@ export function StageComplete({ stars, correct: correctCount, total, stageNumber
             </View>
           </Animated.View>
 
+          <Animated.View entering={FadeInDown.delay(cardDelay(0)).springify().damping(14)} style={[styles.card, styles.streakCard]}>
+            <Ionicons name="flame" size={26} color={UI.flame} />
+            <Text style={styles.streakText}>{streak}-day streak</Text>
+            <Text style={styles.streakNote}>Done for today</Text>
+          </Animated.View>
+
           {onNext && (
-            <Animated.View entering={FadeInDown.delay(cardDelay(0)).springify().damping(12)}>
+            <Animated.View entering={FadeInDown.delay(cardDelay(1)).springify().damping(12)}>
               <LinearGradient colors={HERO_COLORS} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={[styles.card, styles.unlockCard]}>
                 <UnlockBadge unlocked={unlocked} />
                 <View style={{ flex: 1 }}>
@@ -238,73 +249,7 @@ function BigStar({ index, earned, skip }: { index: number; earned: boolean; skip
   );
 }
 
-// ─── Confetti & sparkles ────────────────────────────────────────────────
-
-type Piece = { vx: number; up: number; fall: number; spin: number; w: number; h: number; round: boolean; color: string; delay: number; duration: number };
-
-function makePieces(width: number): Piece[] {
-  return Array.from({ length: 34 }, (_, i) => {
-    const round = i % 4 === 0;
-    const w = round ? 7 : 6 + Math.random() * 4;
-    return {
-      vx: (Math.random() * 2 - 1) * width * 0.5,
-      up: 120 + Math.random() * 160,
-      fall: 260 + Math.random() * 160,
-      spin: (Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 540),
-      w,
-      h: round ? 7 : 10 + Math.random() * 6,
-      round,
-      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-      delay: Math.random() * 180,
-      duration: 1700 + Math.random() * 700,
-    };
-  });
-}
-
-// A burst of confetti thrown up from behind the stars when the fanfare plays.
-function Confetti({ delay }: { delay: number }) {
-  const { width } = useWindowDimensions();
-  const [pieces] = useState(() => makePieces(width));
-  return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 2 }]}>
-      {pieces.map((piece, i) => (
-        <ConfettiPiece key={i} piece={piece} delay={delay} originX={width / 2} />
-      ))}
-    </View>
-  );
-}
-
-function ConfettiPiece({ piece, delay, originX }: { piece: Piece; delay: number; originX: number }) {
-  const p = useSharedValue(0);
-  useEffect(() => {
-    p.set(withDelay(delay + piece.delay, withTiming(1, { duration: piece.duration, easing: Easing.out(Easing.quad) })));
-  }, [p, delay, piece]);
-
-  const style = useAnimatedStyle(() => {
-    const t = p.value;
-    // Thrown up, then falling under gravity, fluttering as it spins.
-    const y = -piece.up * 2 * t + (2 * piece.up + piece.fall) * t * t;
-    return {
-      opacity: t === 0 ? 0 : t > 0.75 ? (1 - t) / 0.25 : 1,
-      transform: [
-        { translateX: originX + piece.vx * t },
-        { translateY: 230 + y },
-        { rotate: `${piece.spin * t}deg` },
-        // Flutter, but never flatten to exactly 0 (Android rejects a zero scale).
-        { scaleX: piece.round ? 1 : Math.max(0.15, Math.abs(Math.cos(t * 18 + piece.delay))) },
-      ],
-    };
-  });
-
-  return (
-    <Animated.View
-      style={[
-        { position: 'absolute', left: -piece.w / 2, top: 0, width: piece.w, height: piece.h, borderRadius: piece.round ? piece.w / 2 : 2, backgroundColor: piece.color },
-        style,
-      ]}
-    />
-  );
-}
+// ─── Sparkles ────────────────────────────────────────────────
 
 // Little twinkling sparkles scattered over the hero.
 const SPARKLES = [
@@ -422,6 +367,9 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     elevation: 4,
   },
+  streakCard: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  streakText: { flex: 1, fontSize: 16, fontWeight: '700', color: UI.text },
+  streakNote: { fontSize: 13.5, color: UI.grey },
   scoreCard: { flexDirection: 'row', alignItems: 'center', gap: 18, padding: 18 },
   ringValue: { fontSize: 24, fontWeight: '800', color: COLORS.navy, letterSpacing: -0.5 },
   ringLabel: { fontSize: 11, fontWeight: '600', color: COLORS.gray, marginTop: -2 },

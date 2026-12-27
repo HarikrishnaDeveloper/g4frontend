@@ -25,9 +25,17 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FFFFFF",
+          "backgroundColor": "#6B04DC",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 200
+          "imageWidth": 132
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#8103FB",
+          "enableRemoteNotifications": false
         }
       ],
       "expo-audio",

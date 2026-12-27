@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AccountButton } from '@/components/account-button';
 import { FilterTabs } from '@/components/practice/filter-tabs';
 import { SubjectCarousel } from '@/components/practice/subject-carousel';
+import { StreakStrip } from '@/components/streak-strip';
 import { LanguageToggle } from '@/components/ui/language-toggle';
 import { EmptyState, LoadState } from '@/components/ui/load-state';
 import { Text } from '@/components/ui/text';
@@ -81,6 +82,7 @@ export default function PracticeScreen() {
         <LanguageToggle />
         <AccountButton />
       </SafeAreaView>
+      <StreakStrip />
       <FilterTabs tabs={FILTERS} value={filter} onChange={setFilter} />
       {cards.length === 0 ? (
         <EmptyState onRetry={refresh}>No questions here yet. Please check back soon.</EmptyState>

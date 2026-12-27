@@ -21,7 +21,8 @@ const FRAMES = {
   half: require('../../../assets/mascot/robot-half.png'),
   closed: require('../../../assets/mascot/robot-closed.png'),
 };
-const ASPECT = 720 / 953; // width / height of the frame images
+/** Width / height of the frame images. */
+export const MASCOT_ASPECT = 720 / 953;
 
 // Small patches laid over the mouth while talking (shut smile line / half open).
 const MOUTH = {
@@ -54,6 +55,8 @@ type Props = {
   size: number;
   /** Moves the mouth as if speaking, e.g. while a speech bubble types out. */
   talking?: boolean;
+  /** Hops and wiggles happily each time this number goes up. */
+  cheers?: number;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -61,12 +64,13 @@ type Props = {
 // gently, and blinks + hops when tapped. The blink swaps between three
 // pre-rendered frames so the eyes stay crisp at any size. With `talking` the
 // mouth opens and closes.
-export function BlinkingMascot({ size, talking = false, style }: Props) {
+export function BlinkingMascot({ size, talking = false, cheers = 0, style }: Props) {
   const reduceMotion = useReducedMotion();
   const eyes = useSharedValue(0);
   const float = useSharedValue(0);
   const hop = useSharedValue(0);
   const mouth = useSharedValue(2);
+  const tilt = useSharedValue(0);
 
   useEffect(() => {
     mouth.set(talking ? chatter() : withTiming(2, { duration: 80 }));
@@ -98,24 +102,32 @@ export function BlinkingMascot({ size, talking = false, style }: Props) {
     return () => cancelAnimation(float);
   }, [float, reduceMotion]);
 
+  useEffect(() => {
+    if (!cheers) return;
+    eyes.set(blinkOnce());
+    if (reduceMotion) return;
+    hop.set(withSequence(withTiming(1.8, { duration: 170, easing: Easing.out(Easing.quad) }), withSpring(0, { damping: 7, stiffness: 190 })));
+    tilt.set(withSequence(withTiming(-9, { duration: 110 }), withTiming(9, { duration: 170 }), withTiming(-5, { duration: 140 }), withSpring(0)));
+  }, [cheers, eyes, hop, reduceMotion, tilt]);
+
   const onPress = useCallback(() => {
     eyes.set(blinkOnce());
     if (!reduceMotion) hop.set(withSequence(withTiming(1, { duration: 140 }), withSpring(0, { damping: 6, stiffness: 180 })));
   }, [eyes, hop, reduceMotion]);
 
   const bodyStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: -float.value * size * 0.03 - hop.value * size * 0.08 }],
+    transform: [{ translateY: -float.value * size * 0.03 - hop.value * size * 0.08 }, { rotate: `${tilt.value}deg` }],
   }));
   const halfStyle = useAnimatedStyle(() => ({ opacity: Math.round(eyes.value) === 1 ? 1 : 0 }));
   const closedStyle = useAnimatedStyle(() => ({ opacity: Math.round(eyes.value) === 2 ? 1 : 0 }));
   const mouthShutStyle = useAnimatedStyle(() => ({ opacity: Math.round(mouth.value) === 0 ? 1 : 0 }));
   const mouthHalfStyle = useAnimatedStyle(() => ({ opacity: Math.round(mouth.value) === 1 ? 1 : 0 }));
 
-  const height = size / ASPECT;
+  const height = size / MASCOT_ASPECT;
   const frame = { width: size, height };
 
   return (
-    <Pressable onPress={onPress} accessibilityRole="image" accessibilityLabel="Radiance robot mascot" style={style}>
+    <Pressable onPress={onPress} accessibilityRole="image" accessibilityLabel="Di, the Radience robot" style={style}>
       <View style={{ width: size, height, alignItems: 'center' }}>
         <Animated.View style={[frame, bodyStyle]}>
           <Image source={FRAMES.open} style={frame} contentFit="contain" />

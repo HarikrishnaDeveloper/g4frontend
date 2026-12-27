@@ -39,6 +39,8 @@ const subscribe = (listener: () => void) => {
 };
 const getStudent = () => session?.user ?? null;
 
+export const isSignedIn = () => session !== null;
+
 /** The signed-in student, or null. */
 export const useStudent = () => useSyncExternalStore(subscribe, getStudent, getStudent);
 

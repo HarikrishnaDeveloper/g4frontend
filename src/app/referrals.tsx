@@ -83,7 +83,7 @@ export default function ReferralsScreen() {
             <Text style={styles.heroSub}>
               {data
                 ? `You and your friend both get ${rupees(data.bonusPerReferralPaise)} credit + ${data.bonusPerReferralDays} bonus days!`
-                : 'You and your friend both get ₹10 wallet credit + 7 bonus days!'}
+                : 'Earn wallet credit & bonus Pro days for every friend who joins!'}
             </Text>
           </View>
         </LinearGradient>

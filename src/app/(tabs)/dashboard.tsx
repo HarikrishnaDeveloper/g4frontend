@@ -1,5 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, type Href } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,6 +14,7 @@ import { COLUMN } from '@/hooks/use-gutter';
 import { useLoad } from '@/hooks/use-load';
 import { useToday } from '@/hooks/use-today';
 import { api, apiFetch } from '@/lib/api';
+import { useAccess } from '@/lib/access';
 import { authFetch, isSignedIn, useStudent } from '@/lib/auth';
 import { localName } from '@/lib/language';
 import { buildNotifications, loadReadNotifications, useReadNotifications } from '@/lib/notifications';
@@ -35,6 +38,7 @@ const SHORTCUTS: { title: string; subtitle: string; icon: keyof typeof Ionicons.
 
 export default function DashboardScreen() {
   const student = useStudent();
+  const { isPremium } = useAccess();
   const { stars, papers, drafts, days, goalMinutes, reminders, language } = useStore();
   const today = useToday();
   const readIds = useReadNotifications();
@@ -133,15 +137,29 @@ export default function DashboardScreen() {
 
   return (
     <View style={styles.screen}>
-      {/* 1. Pinned tinted header panel — greeting, streak pill & daily goal */}
-      <View style={styles.heroPanel}>
+      <StatusBar style="light" />
+      {/* 1. Pinned deep-navy Group 4 header — greeting, actions, streak & daily goal */}
+      <LinearGradient
+        colors={['#0D4C80', UI.accent, '#011C34']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.heroPanel}
+      >
+        <View style={styles.heroGlow} pointerEvents="none" />
         <SafeAreaView edges={['top']} style={styles.heroInner}>
           <View style={styles.topRow}>
             <View style={styles.flex}>
               <Text style={styles.greeting}>{greetingFor(new Date().getHours())}</Text>
-              <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-                {studentName}
-              </Text>
+              <View style={styles.nameRow}>
+                <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                  {studentName}
+                </Text>
+                {isPremium ? (
+                  <View style={styles.proPill}>
+                    <Text style={styles.proPillText}>PRO</Text>
+                  </View>
+                ) : null}
+              </View>
             </View>
             <View style={styles.topActions}>
               <LanguageToggle />
@@ -151,7 +169,7 @@ export default function DashboardScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
               >
-                <Ionicons name="notifications-outline" size={20} color={UI.text} />
+                <Ionicons name="notifications-outline" size={20} color="#FFFFFF" />
                 {unreadCount > 0 ? (
                   <View style={styles.bellBadge}>
                     <Text style={styles.bellBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
@@ -168,7 +186,7 @@ export default function DashboardScreen() {
               accessibilityRole="button"
               accessibilityLabel={`${streak} day streak`}
             >
-              <Ionicons name="flame" size={16} color={streak > 0 ? UI.flame : UI.greyLight} />
+              <Ionicons name="flame" size={16} color={streak > 0 ? '#FF8A4C' : 'rgba(255,255,255,0.45)'} />
               <Text style={styles.streakValue}>{streak}</Text>
               <Text style={styles.streakLabel}>day streak</Text>
             </Pressable>
@@ -180,7 +198,7 @@ export default function DashboardScreen() {
               accessibilityLabel={`Today's goal: ${todayMinutes} of ${goalMinutes} minutes`}
             >
               <View style={styles.goalHead}>
-                <Text style={[styles.goalLabel, goalMet && { color: UI.green, fontWeight: '600' }]}>
+                <Text style={[styles.goalLabel, goalMet && { color: '#4ADE80', fontWeight: '700' }]}>
                   {goalMet ? 'Daily goal met' : "Today's goal"}
                 </Text>
                 <Text style={styles.goalValue}>
@@ -193,7 +211,7 @@ export default function DashboardScreen() {
                     key={i}
                     style={[
                       styles.segment,
-                      i < filledSegments && { backgroundColor: goalMet ? UI.green : UI.accent },
+                      i < filledSegments && { backgroundColor: goalMet ? '#4ADE80' : UI.flame },
                     ]}
                   />
                 ))}
@@ -201,7 +219,7 @@ export default function DashboardScreen() {
             </Pressable>
           </View>
         </SafeAreaView>
-      </View>
+      </LinearGradient>
 
       {/* Scrollable dashboard sections */}
       <ScrollView
@@ -447,13 +465,20 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   pressed: { opacity: 0.85 },
 
-  // Pinned tinted hero panel
+  // Pinned deep-navy Group 4 hero panel
   heroPanel: {
-    backgroundColor: UI.accentSoft,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
-    borderBottomWidth: 1,
-    borderColor: '#D6E2EE',
+    overflow: 'hidden',
+  },
+  heroGlow: {
+    position: 'absolute',
+    right: -40,
+    top: -45,
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    backgroundColor: 'rgba(225,78,5,0.2)',
   },
   heroInner: {
     paddingHorizontal: 20,
@@ -468,9 +493,9 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: UI.bg,
+    backgroundColor: 'rgba(255,255,255,0.14)',
     borderWidth: 1,
-    borderColor: '#D6E2EE',
+    borderColor: 'rgba(255,255,255,0.22)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -484,13 +509,26 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: UI.flame,
     borderWidth: 1.5,
-    borderColor: UI.bg,
+    borderColor: UI.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bellBadgeText: { fontSize: 9.5, fontWeight: '800', color: UI.bg },
-  greeting: { fontSize: 13.5, color: UI.grey },
-  name: { fontSize: 25, fontWeight: '800', color: UI.text, marginTop: 1, letterSpacing: -0.4 },
+  greeting: { fontSize: 13.5, color: 'rgba(255,255,255,0.78)' },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 1 },
+  name: { fontSize: 25, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.4, flexShrink: 1 },
+  proPill: {
+    backgroundColor: '#F5B82E',
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+  },
+  proPillText: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#012240',
+    letterSpacing: 0.7,
+  },
 
   metaRow: { flexDirection: 'row', alignItems: 'stretch', gap: 10, marginTop: 16 },
   streakPill: {
@@ -498,29 +536,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 13,
-    backgroundColor: UI.bg,
-    borderRadius: UI.radius,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#D6E2EE',
+    borderColor: 'rgba(255,255,255,0.18)',
   },
-  streakValue: { fontSize: 16, fontWeight: '800', color: UI.text, fontVariant: ['tabular-nums'] },
-  streakLabel: { fontSize: 12, color: UI.grey },
+  streakValue: { fontSize: 16, fontWeight: '800', color: '#FFFFFF', fontVariant: ['tabular-nums'] },
+  streakLabel: { fontSize: 12, color: 'rgba(255,255,255,0.78)' },
 
   goalCard: {
     flex: 1,
     paddingVertical: 10,
     paddingHorizontal: 12,
-    backgroundColor: UI.bg,
-    borderRadius: UI.radius,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#D6E2EE',
+    borderColor: 'rgba(255,255,255,0.18)',
   },
   goalHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 6 },
-  goalLabel: { fontSize: 12, color: UI.grey },
-  goalValue: { fontSize: 13, fontWeight: '700', color: UI.text, fontVariant: ['tabular-nums'] },
-  goalUnit: { fontSize: 11.5, fontWeight: '400', color: UI.grey },
+  goalLabel: { fontSize: 12, color: 'rgba(255,255,255,0.78)' },
+  goalValue: { fontSize: 13, fontWeight: '700', color: '#FFFFFF', fontVariant: ['tabular-nums'] },
+  goalUnit: { fontSize: 11.5, fontWeight: '400', color: 'rgba(255,255,255,0.72)' },
   segments: { flexDirection: 'row', gap: 4, marginTop: 8 },
-  segment: { flex: 1, height: 4, backgroundColor: UI.border, borderRadius: 2 },
+  segment: { flex: 1, height: 4, backgroundColor: 'rgba(255,255,255,0.22)', borderRadius: 2 },
 
   // Scroll content
   body: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32, width: '100%', maxWidth: COLUMN, alignSelf: 'center' },

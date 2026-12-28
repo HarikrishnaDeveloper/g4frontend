@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BlinkingMascot } from '@/components/mascot/blinking-mascot';
@@ -12,17 +12,74 @@ import { Text } from '@/components/ui/text';
 import { UI } from '@/constants/ui';
 import { COLUMN } from '@/hooks/use-gutter';
 import { apiFetch } from '@/lib/api';
-import { setPremiumCache } from '@/lib/access';
+import { daysUntil, formatExpiry, setPremiumCache, setPricingCache } from '@/lib/access';
 import { authFetch, isSignedIn } from '@/lib/auth';
 import { playSound } from '@/lib/sounds';
 import type {
   CreateOrderResponse,
   CreateSubscriptionResponse,
+  PaymentReceipt,
   PaymentStatus,
   PricingConfig,
+  VerifyPaymentResponse,
 } from '@/types/features';
 
-const rupees = (paise: number) => `₹${Math.round(paise / 100)}`;
+const rupees = (paise: number) => `₹${(paise / 100).toFixed(paise % 100 === 0 ? 0 : 2)}`;
+
+type ParsedPayError = { title: string; message: string; code?: string };
+
+function parseRazorpayError(raw: unknown): ParsedPayError {
+  const errObj = raw as { code?: number | string; description?: string; error?: { code?: string; description?: string; reason?: string } } | null;
+  let description = typeof errObj?.description === 'string' ? errObj.description : '';
+  let code = errObj?.error?.code ?? (errObj?.code ? String(errObj.code) : undefined);
+  let reason = errObj?.error?.reason;
+
+  // Razorpay Android often returns a JSON string inside `description`.
+  if (description.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(description) as {
+        error?: { code?: string; description?: string; reason?: string; step?: string };
+      };
+      if (parsed.error) {
+        code = parsed.error.code ?? code;
+        reason = parsed.error.reason ?? reason;
+        description = parsed.error.description ?? '';
+      }
+    } catch {
+      // Keep original text if not valid JSON.
+    }
+  }
+
+  const lower = `${description} ${reason ?? ''}`.toLowerCase();
+  if (description === 'undefined' || !description.trim()) description = '';
+
+  if (lower.includes('cancel') || String(code) === '0' || String(code) === '2') {
+    return {
+      title: 'Payment cancelled',
+      message: 'No money was deducted from your account. You can retry whenever you are ready.',
+      code: undefined,
+    };
+  }
+  if (lower.includes('network') || lower.includes('internet') || lower.includes('timeout')) {
+    return {
+      title: 'Connection problem',
+      message: 'Could not reach the payment server. Please check your internet connection and try again.',
+      code,
+    };
+  }
+  if (reason === 'payment_error' || code === 'BAD_REQUEST_ERROR') {
+    return {
+      title: 'Payment could not be completed',
+      message: description || 'Authentication failed or the bank declined the payment. Please try again with UPI or another payment method.',
+      code,
+    };
+  }
+  return {
+    title: 'Payment failed',
+    message: description || 'We could not complete your payment. If any amount was debited, it will be refunded automatically within 5–7 business days.',
+    code,
+  };
+}
 
 const COMPARISON = [
   { label: 'Practice sessions', free: '1 free', pro: 'Unlimited' },
@@ -46,15 +103,24 @@ export default function PricingScreen() {
   const [useWallet, setUseWallet] = useState(true);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [payError, setPayError] = useState<ParsedPayError | null>(null);
+  const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
 
   const load = () =>
     Promise.all([
       apiFetch<PricingConfig>('/payments/pricing').catch(() => null),
       isSignedIn() ? authFetch<PaymentStatus>('/payments/status').catch(() => null) : Promise.resolve(null),
     ]).then(([cfg, st]) => {
+      if (cfg) setPricingCache(cfg);
       setPricing(cfg);
       setStatus(st);
-      if (st) setPremiumCache(Boolean(st.isPremium), st.freeStageLimit);
+      if (st) {
+        setPremiumCache(Boolean(st.isPremium), st.freeStageLimit, {
+          premiumUntil: st.premiumUntil ?? null,
+          plan: st.subscription?.plan ?? null,
+          isAutopay: Boolean(st.subscription?.isAutopay && st.subscription?.status === 'ACTIVE'),
+        });
+      }
       setLoading(false);
     });
 
@@ -96,6 +162,8 @@ export default function PricingScreen() {
       const RazorpayModule = await import('react-native-razorpay' as string).catch(() => null);
       const RazorpayCheckout = RazorpayModule?.default;
 
+      let verifiedReceipt: PaymentReceipt | null = null;
+
       if (usingAutopay) {
         const sub = await authFetch<CreateSubscriptionResponse>('/payments/create-subscription', {
           method: 'POST',
@@ -104,10 +172,10 @@ export default function PricingScreen() {
         });
 
         if (!RazorpayCheckout?.open) {
-          Alert.alert(
-            'Autopay Ready',
-            `Subscription ${sub.subscriptionId} (${rupees(sub.amount)}) created. Install react-native-razorpay in your native build to open UPI/Card Autopay checkout.`,
-          );
+          setPayError({
+            title: 'Checkout unavailable',
+            message: 'Native Razorpay checkout is not installed in this build. Please update the app to pay securely.',
+          });
           return;
         }
 
@@ -121,11 +189,23 @@ export default function PricingScreen() {
           theme: { color: UI.accent },
         })) as { razorpay_subscription_id: string; razorpay_payment_id: string; razorpay_signature: string };
 
-        await authFetch('/payments/verify-subscription', {
+        const verified = await authFetch<VerifyPaymentResponse>('/payments/verify-subscription', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(result),
         });
+        verifiedReceipt = verified.receipt ?? {
+          receiptNumber: `RG4-${result.razorpay_payment_id.slice(-8).toUpperCase()}`,
+          paymentId: result.razorpay_payment_id,
+          referenceId: result.razorpay_subscription_id,
+          plan: selected,
+          amountPaise: sub.amount,
+          paidAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + (selected === 'ANNUAL' ? 365 : 30) * 86_400_000).toISOString(),
+          isAutopay: true,
+          email: null,
+          emailSent: false,
+        };
       } else {
         const order = await authFetch<CreateOrderResponse>('/payments/create-order', {
           method: 'POST',
@@ -134,10 +214,10 @@ export default function PricingScreen() {
         });
 
         if (!RazorpayCheckout?.open) {
-          Alert.alert(
-            'Order Ready',
-            `Razorpay order ${order.orderId} (${rupees(order.amount)}) created. Install react-native-razorpay in your native build to open the checkout sheet.`,
-          );
+          setPayError({
+            title: 'Checkout unavailable',
+            message: 'Native Razorpay checkout is not installed in this build. Please update the app to pay securely.',
+          });
           return;
         }
 
@@ -151,23 +231,46 @@ export default function PricingScreen() {
           theme: { color: UI.accent },
         })) as { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
 
-        await authFetch('/payments/verify', {
+        const verified = await authFetch<VerifyPaymentResponse>('/payments/verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(result),
         });
+        verifiedReceipt = verified.receipt ?? {
+          receiptNumber: `RG4-${result.razorpay_payment_id.slice(-8).toUpperCase()}`,
+          paymentId: result.razorpay_payment_id,
+          referenceId: result.razorpay_order_id,
+          plan: selected,
+          amountPaise: order.amount,
+          paidAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + (selected === 'ANNUAL' ? 365 : 30) * 86_400_000).toISOString(),
+          isAutopay: false,
+          email: null,
+          emailSent: false,
+        };
       }
 
       playSound('success');
       await load();
-      Alert.alert('Welcome to Pro!', 'All stages, papers, and exam tools are now unlocked.');
+      setReceipt(verifiedReceipt);
     } catch (e) {
-      const desc = (e as { description?: string })?.description;
-      if (desc) Alert.alert('Payment not completed', desc);
-      else Alert.alert('Could not start payment', 'Please check your connection and try again.');
+      setPayError(parseRazorpayError(e));
     } finally {
       setBusy(false);
     }
+  }
+
+  async function shareReceipt(r: PaymentReceipt) {
+    const text = [
+      'Radience Group 4 — Payment Receipt',
+      `Receipt No.: ${r.receiptNumber}`,
+      `Payment ID: ${r.paymentId}`,
+      `Plan: ${r.plan === 'ANNUAL' ? 'Annual Pro' : 'Monthly Pro'} (${r.isAutopay ? 'Autopay' : 'One-time'})`,
+      `Amount Paid: ${rupees(r.amountPaise)}`,
+      `Paid On: ${formatExpiry(r.paidAt)}`,
+      `Valid Until: ${formatExpiry(r.expiresAt)}`,
+    ].join('\n');
+    await Share.share({ message: text, title: `Receipt ${r.receiptNumber}` }).catch(() => {});
   }
 
   function handleCancelAutopay() {
@@ -223,7 +326,7 @@ export default function PricingScreen() {
           </Text>
           <Text style={styles.heroSub}>
             {status?.isPremium && status.premiumUntil
-              ? `Pro active until ${new Date(status.premiumUntil).toLocaleDateString('en-IN')}${hasActiveAutopay ? ' · Autopay on' : ''}.`
+              ? `Expires ${formatExpiry(status.premiumUntil)} · ${daysUntil(status.premiumUntil)} days left${hasActiveAutopay ? ' · Autopay on' : ''}`
               : `${freeStages} practice session & 1 question paper are free. Unlock 10,000+ questions, all papers & rankings today.`}
           </Text>
         </LinearGradient>
@@ -318,14 +421,23 @@ export default function PricingScreen() {
               </Pressable>
             </View>
 
-            {/* Autopay / Wallet Toggles */}
-            {autopayAvailable && !hasActiveAutopay && (
+            {/* Autopay Toggle (always visible so users know its status) */}
+            {!hasActiveAutopay && (
               <View style={styles.toggleCard}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.toggleTitle}>Enable Razorpay Autopay</Text>
-                  <Text style={styles.toggleSub}>Seamless UPI / Card renewal. Cancel anytime in Profile.</Text>
+                  <Text style={styles.toggleSub}>
+                    {autopayAvailable
+                      ? 'Auto-renew securely via UPI / Card. Cancel anytime in Profile.'
+                      : 'One-time checkout active. Add Razorpay Plan IDs in Admin to enable recurring Autopay.'}
+                  </Text>
                 </View>
-                <Switch value={autopay} onValueChange={setAutopay} trackColor={{ true: UI.accent }} />
+                <Switch
+                  value={usingAutopay}
+                  disabled={!autopayAvailable}
+                  onValueChange={setAutopay}
+                  trackColor={{ true: UI.accent, false: UI.border }}
+                />
               </View>
             )}
 
@@ -397,7 +509,113 @@ export default function PricingScreen() {
           </Pressable>
         )}
       </View>
+
+      {/* Branded Payment Error Card Modal */}
+      <Modal
+        visible={Boolean(payError)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPayError(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.errorIconCircle}>
+              <Ionicons name="alert-circle" size={30} color={UI.red} />
+            </View>
+            <Text style={styles.modalTitle}>{payError?.title ?? 'Payment failed'}</Text>
+            <Text style={styles.modalMsg}>{payError?.message}</Text>
+            {payError?.code ? (
+              <Text style={styles.errorCodeText}>Reference: {payError.code}</Text>
+            ) : null}
+            <View style={styles.modalActions}>
+              <Button
+                label="Close"
+                variant="secondary"
+                onPress={() => setPayError(null)}
+                style={{ flex: 1 }}
+              />
+              <Button
+                label="Try again"
+                onPress={() => {
+                  setPayError(null);
+                  handleCheckout();
+                }}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Branded Payment Receipt Modal */}
+      <Modal
+        visible={Boolean(receipt)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setReceipt(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.successIconCircle}>
+              <Ionicons name="checkmark-circle" size={34} color={UI.green} />
+            </View>
+            <View style={styles.receiptProBadge}>
+              <Text style={styles.receiptProBadgeText}>PRO ACTIVE</Text>
+            </View>
+            <Text style={styles.modalTitle}>Payment Successful!</Text>
+            <Text style={styles.modalMsg}>
+              {receipt?.emailSent && receipt.email
+                ? `Receipt emailed to ${receipt.email}`
+                : 'All stages, question papers, and rankings are now unlocked.'}
+            </Text>
+
+            {receipt ? (
+              <View style={styles.receiptBox}>
+                <ReceiptRow label="Receipt No." value={receipt.receiptNumber} />
+                <ReceiptRow label="Payment ID" value={receipt.paymentId} />
+                <ReceiptRow
+                  label="Plan"
+                  value={`${receipt.plan === 'ANNUAL' ? 'Annual Pro' : 'Monthly Pro'} (${receipt.isAutopay ? 'Autopay' : 'One-time'})`}
+                />
+                <ReceiptRow label="Amount Paid" value={rupees(receipt.amountPaise)} highlight />
+                <ReceiptRow label="Paid On" value={formatExpiry(receipt.paidAt)} />
+                <ReceiptRow label="Valid Until" value={formatExpiry(receipt.expiresAt)} highlight />
+              </View>
+            ) : null}
+
+            <View style={styles.modalActions}>
+              {receipt ? (
+                <Button
+                  label="Share receipt"
+                  variant="secondary"
+                  onPress={() => shareReceipt(receipt)}
+                  style={{ flex: 1 }}
+                />
+              ) : null}
+              <Button
+                label="Start learning"
+                onPress={() => {
+                  setReceipt(null);
+                  router.replace('/(tabs)/dashboard');
+                }}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
+  );
+}
+
+function ReceiptRow({ label, value, highlight = false }: { label: string; value: string; highlight?: boolean }) {
+  return (
+    <View style={styles.receiptRow}>
+      <Text style={styles.receiptLbl}>{label}</Text>
+      <Text style={[styles.receiptVal, highlight && { color: UI.accent, fontWeight: '800' }]} numberOfLines={1}>
+        {value}
+      </Text>
+    </View>
   );
 }
 
@@ -461,4 +679,64 @@ const styles = StyleSheet.create({
   discountNote: { fontSize: 12, color: UI.green, textAlign: 'center', fontWeight: '600' },
   freeLink: { alignItems: 'center', paddingVertical: 4 },
   freeLinkText: { fontSize: 13, fontWeight: '600', color: UI.grey, textDecorationLine: 'underline' },
+
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(1, 28, 52, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: UI.bg,
+    borderRadius: 20,
+    padding: 22,
+    alignItems: 'center',
+  },
+  errorIconCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: UI.redSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  successIconCircle: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: UI.greenSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  receiptProBadge: {
+    backgroundColor: '#F5B82E',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 6,
+    marginBottom: 6,
+  },
+  receiptProBadgeText: { fontSize: 10.5, fontWeight: '900', color: '#012240', letterSpacing: 0.8 },
+  modalTitle: { fontSize: 20, fontWeight: '800', color: UI.text, textAlign: 'center' },
+  modalMsg: { fontSize: 13.5, lineHeight: 20, color: UI.grey, textAlign: 'center', marginTop: 6 },
+  errorCodeText: { fontSize: 11.5, color: UI.greyLight, marginTop: 6, fontWeight: '600' },
+  receiptBox: {
+    width: '100%',
+    marginTop: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: UI.border,
+    backgroundColor: UI.subtle,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  receiptRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  receiptLbl: { fontSize: 12.5, color: UI.grey, fontWeight: '600' },
+  receiptVal: { flexShrink: 1, fontSize: 12.5, color: UI.text, fontWeight: '700', textAlign: 'right' },
+  modalActions: { flexDirection: 'row', gap: 10, marginTop: 18, width: '100%' },
 });

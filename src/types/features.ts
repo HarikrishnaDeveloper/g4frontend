@@ -74,6 +74,24 @@ export type CreateSubscriptionResponse = {
   plan: 'MONTHLY' | 'ANNUAL';
 };
 
+export type PaymentReceipt = {
+  receiptNumber: string;
+  paymentId: string;
+  referenceId: string;
+  plan: 'MONTHLY' | 'ANNUAL';
+  amountPaise: number;
+  paidAt: string;
+  expiresAt: string;
+  isAutopay: boolean;
+  email: string | null;
+  emailSent: boolean;
+};
+
+export type VerifyPaymentResponse = {
+  ok: true;
+  receipt?: PaymentReceipt;
+};
+
 export type ReferralItem = {
   id: string;
   name: string;

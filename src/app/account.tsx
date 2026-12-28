@@ -11,6 +11,7 @@ import { Confirm } from '@/components/ui/confirm';
 import { Pressable } from '@/components/ui/pressable';
 import { Text } from '@/components/ui/text';
 import { UI } from '@/constants/ui';
+import { formatRupees, usePricing } from '@/lib/access';
 import { signOut, useStudent } from '@/lib/auth';
 import type { Student } from '@/types/auth';
 
@@ -20,6 +21,7 @@ const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 export default function AccountScreen() {
   const student = useStudent();
+  const pricing = usePricing();
   return (
     <SafeAreaView style={styles.screen}>
       <Pressable onPress={goBack} hitSlop={12} style={styles.back} accessibilityRole="button" accessibilityLabel="Back">
@@ -34,7 +36,11 @@ export default function AccountScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.linkTitle}>Pricing & Plans</Text>
-              <Text style={styles.linkSub}>Monthly ₹49 · Annual ₹499 · 1 free stage per topic</Text>
+              <Text style={styles.linkSub}>
+                {pricing
+                  ? `Monthly ${formatRupees(pricing.monthlyAmountPaise)} · Annual ${formatRupees(pricing.annualAmountPaise)} · ${pricing.freeStageLimit} free session`
+                  : 'View current plans & benefits'}
+              </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={UI.grey} />
           </Pressable>
@@ -44,7 +50,11 @@ export default function AccountScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.linkTitle}>Refer & Earn</Text>
-              <Text style={styles.linkSub}>Both you & your friend get ₹10 + 7 bonus days</Text>
+              <Text style={styles.linkSub}>
+                {pricing
+                  ? `Both you & your friend get ${formatRupees(pricing.referralBonusPaise)} + ${pricing.referralBonusDays} bonus days`
+                  : 'Invite friends & earn rewards'}
+              </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={UI.grey} />
           </Pressable>

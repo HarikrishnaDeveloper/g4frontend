@@ -94,7 +94,66 @@ export default function LeaderboardScreen() {
   return (
     <View style={styles.screen}>
       <StatusBar style="light" />
+      {/* Fixed Top Navy Gradient Hero with Title, Period Toggle & Podium */}
+      <LinearGradient
+        colors={HERO_GRADIENT}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0.9, y: 1 }}
+        style={styles.heroPanel}
+      >
+        {/* Subtle decorative rings inspired by reference */}
+        <View style={styles.ringLarge} pointerEvents="none" />
+        <View style={styles.ringSmall} pointerEvents="none" />
+        <View style={styles.orangeGlow} pointerEvents="none" />
+
+        <SafeAreaView edges={['top']} style={styles.heroInner}>
+          <View style={styles.headerRow}>
+            <View style={styles.headerSide} />
+            <Text style={styles.heroHeading}>LEADERBOARD</Text>
+            <Pressable
+              onPress={() => Alert.alert('How ranking works', HOW_IT_WORKS)}
+              style={styles.infoBtn}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="How ranking works"
+            >
+              <Ionicons name="information-circle-outline" size={20} color="#FFFFFF" />
+            </Pressable>
+          </View>
+
+          {/* Segmented Period Toggle */}
+          <View style={styles.periodBar} accessibilityRole="tablist">
+            {PERIODS.map((p) => {
+              const active = period === p.id;
+              return (
+                <Pressable
+                  key={p.id}
+                  onPress={() => {
+                    setPeriod(p.id);
+                    load(p.id);
+                  }}
+                  style={[styles.periodTab, active && styles.periodTabActive]}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                >
+                  <Text style={[styles.periodText, active && styles.periodTextActive]}>
+                    {p.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Podium directly inside the pinned hero */}
+          <View style={styles.podiumSection}>
+            <PodiumHero top={top3} />
+          </View>
+        </SafeAreaView>
+      </LinearGradient>
+
+      {/* Only the lower white body scrolls */}
       <ScrollView
+        style={styles.flex}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -106,64 +165,6 @@ export default function LeaderboardScreen() {
           />
         }
       >
-        {/* Top Navy Gradient Hero with Title, Period Toggle & Podium */}
-        <LinearGradient
-          colors={HERO_GRADIENT}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0.9, y: 1 }}
-          style={styles.heroPanel}
-        >
-          {/* Subtle decorative rings inspired by reference */}
-          <View style={styles.ringLarge} pointerEvents="none" />
-          <View style={styles.ringSmall} pointerEvents="none" />
-          <View style={styles.orangeGlow} pointerEvents="none" />
-
-          <SafeAreaView edges={['top']} style={styles.heroInner}>
-            <View style={styles.headerRow}>
-              <View style={styles.headerSide} />
-              <Text style={styles.heroHeading}>LEADERBOARD</Text>
-              <Pressable
-                onPress={() => Alert.alert('How ranking works', HOW_IT_WORKS)}
-                style={styles.infoBtn}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="How ranking works"
-              >
-                <Ionicons name="information-circle-outline" size={20} color="#FFFFFF" />
-              </Pressable>
-            </View>
-
-            {/* Segmented Period Toggle */}
-            <View style={styles.periodBar} accessibilityRole="tablist">
-              {PERIODS.map((p) => {
-                const active = period === p.id;
-                return (
-                  <Pressable
-                    key={p.id}
-                    onPress={() => {
-                      setPeriod(p.id);
-                      load(p.id);
-                    }}
-                    style={[styles.periodTab, active && styles.periodTabActive]}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: active }}
-                  >
-                    <Text style={[styles.periodText, active && styles.periodTextActive]}>
-                      {p.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {/* Podium directly inside the hero */}
-            <View style={styles.podiumSection}>
-              <PodiumHero top={top3} />
-            </View>
-          </SafeAreaView>
-        </LinearGradient>
-
-        {/* White body below the navy hero */}
         <View style={styles.body}>
           {/* Single DI Robot presence showing your current rank */}
           <Animated.View entering={enter(80)} style={styles.myCard}>

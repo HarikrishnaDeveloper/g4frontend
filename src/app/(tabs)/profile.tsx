@@ -12,6 +12,7 @@ import { Text } from '@/components/ui/text';
 import { UI } from '@/constants/ui';
 import { COLUMN } from '@/hooks/use-gutter';
 import { useToday } from '@/hooks/use-today';
+import { daysUntil, formatExpiry, formatRupees, useAccess, usePricing } from '@/lib/access';
 import { signOut, useStudent } from '@/lib/auth';
 import { allowReminders, stopReminders } from '@/lib/reminders';
 import { setGoal, setLanguage, useStore } from '@/lib/store';
@@ -21,7 +22,10 @@ const GOAL_OPTIONS = [3, 10, 15, 30] as const;
 
 export default function ProfileScreen() {
   const student = useStudent();
+  const { isPremium, premiumUntil, plan, isAutopay } = useAccess();
+  const pricing = usePricing();
   const { language, goalMinutes, reminders, days, stars, papers } = useStore();
+  const remainingDays = daysUntil(premiumUntil);
   const streak = currentStreak(days, useToday());
   const totalStars = Object.values(stars).reduce((a, b) => a + b, 0);
   const papersDone = Object.keys(papers).length;
@@ -65,9 +69,16 @@ export default function ProfileScreen() {
                 </View>
               )}
             </View>
-            <Text style={styles.name} numberOfLines={2}>
-              {student ? student.name || 'Student' : 'Guest Student'}
-            </Text>
+            <View style={styles.nameRow}>
+              <Text style={styles.name} numberOfLines={2}>
+                {student ? student.name || 'Student' : 'Guest Student'}
+              </Text>
+              {isPremium ? (
+                <View style={styles.proBadge}>
+                  <Text style={styles.proBadgeText}>PRO</Text>
+                </View>
+              ) : null}
+            </View>
             <Text style={styles.email} numberOfLines={1}>
               {student ? student.email : 'Sign in to sync ranks, plans & referrals'}
             </Text>
@@ -77,6 +88,33 @@ export default function ProfileScreen() {
               </Text>
             </View>
           </View>
+
+          {isPremium ? (
+            <Pressable
+              onPress={() => router.push('/pricing')}
+              style={styles.proCard}
+              accessibilityRole="button"
+            >
+              <View style={styles.flex}>
+                <View style={styles.proCardTop}>
+                  <Text style={styles.proCardTitle}>
+                    {plan === 'ANNUAL' ? 'Annual Pro' : 'Monthly Pro'} Active
+                  </Text>
+                  {isAutopay ? (
+                    <View style={styles.autopayChip}>
+                      <Text style={styles.autopayChipText}>Autopay</Text>
+                    </View>
+                  ) : null}
+                </View>
+                <Text style={styles.proCardSub}>
+                  {premiumUntil
+                    ? `Expires ${formatExpiry(premiumUntil)} · ${remainingDays} ${remainingDays === 1 ? 'day' : 'days'} left`
+                    : 'Full access unlocked'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#FFE27A" />
+            </Pressable>
+          ) : null}
 
           {/* Compact stats bar */}
           <View style={styles.statsCard}>
@@ -168,13 +206,23 @@ export default function ProfileScreen() {
               <View style={styles.divider} />
               <MenuRow
                 label="Pricing & plans"
-                sub="Monthly ₹49 · Annual ₹499"
+                sub={
+                  isPremium && premiumUntil
+                    ? `Pro active until ${formatExpiry(premiumUntil)}`
+                    : pricing
+                      ? `Monthly ${formatRupees(pricing.monthlyAmountPaise)} · Annual ${formatRupees(pricing.annualAmountPaise)}`
+                      : 'View current plans & benefits'
+                }
                 onPress={() => router.push('/pricing')}
               />
               <View style={styles.divider} />
               <MenuRow
                 label="Refer & earn"
-                sub="₹10 credit + 7 bonus days each"
+                sub={
+                  pricing
+                    ? `${formatRupees(pricing.referralBonusPaise)} credit + ${pricing.referralBonusDays} bonus days each`
+                    : 'Invite friends & earn bonus days'
+                }
                 onPress={() => router.push('/referrals')}
               />
               {student ? (
@@ -291,14 +339,47 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  nameRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 14 },
   name: {
-    marginTop: 14,
     fontSize: 21,
     fontWeight: '800',
     color: UI.text,
     textAlign: 'center',
     letterSpacing: -0.3,
   },
+  proBadge: {
+    backgroundColor: '#F5B82E',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  proBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '900',
+    color: '#012240',
+    letterSpacing: 0.8,
+  },
+  proCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginHorizontal: 20,
+    marginTop: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: UI.radius,
+    backgroundColor: UI.accent,
+  },
+  proCardTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  proCardTitle: { fontSize: 15, fontWeight: '800', color: '#FFFFFF' },
+  proCardSub: { fontSize: 12.5, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
+  autopayChip: {
+    backgroundColor: 'rgba(245,184,46,0.22)',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 5,
+  },
+  autopayChipText: { fontSize: 10.5, fontWeight: '800', color: '#FFE27A' },
   email: { marginTop: 2, fontSize: 13.5, color: UI.grey, fontWeight: '500' },
   goalChip: {
     flexDirection: 'row',

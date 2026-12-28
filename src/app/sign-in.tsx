@@ -9,7 +9,8 @@ import { signInWithEmail } from '@/lib/auth';
 import { SignInError } from '@/lib/sign-in-error';
 
 export default function SignInScreen() {
-  const params = useLocalSearchParams<{ email?: string }>();
+  const params = useLocalSearchParams<{ email?: string; next?: string }>();
+  const nextPricing = params.next === 'pricing' ? 'pricing' : undefined;
   const [email, setEmail] = useState(params.email ?? '');
   const [password, setPassword] = useState('');
   const [unverified, setUnverified] = useState(false);
@@ -25,7 +26,7 @@ export default function SignInScreen() {
       setUnverified(e instanceof SignInError && e.reason === 'unverified');
       throw e;
     }
-    enterApp();
+    enterApp(nextPricing);
   });
 
   return (
@@ -63,8 +64,11 @@ export default function SignInScreen() {
         label="Forgot password?"
         onPress={() => router.push({ pathname: '/forgot-password', params: { email: email.trim() } })}
       />
-      <GoogleSection onSignedIn={enterApp} />
-      <TextLink label="New here? Create an account" onPress={() => router.replace('/register')} />
+      <GoogleSection onSignedIn={() => enterApp(nextPricing)} />
+      <TextLink
+        label="New here? Create an account"
+        onPress={() => router.replace(nextPricing ? { pathname: '/register', params: { next: 'pricing' } } : '/register')}
+      />
     </FormScreen>
   );
 }

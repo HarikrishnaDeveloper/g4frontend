@@ -12,7 +12,6 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withDelay,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,7 +26,7 @@ import { Text } from '@/components/ui/text';
 import { EXPERIENCE, GOALS, LANGUAGES, SOURCES, type Choice } from '@/constants/onboarding';
 import { UI } from '@/constants/ui';
 import { COLUMN } from '@/hooks/use-gutter';
-import { api } from '@/lib/api';
+import { isSignedIn } from '@/lib/auth';
 import { allowReminders } from '@/lib/reminders';
 import { playSound } from '@/lib/sounds';
 import {
@@ -170,34 +169,19 @@ export default function OnboardingScreen() {
     setIndex(index + 1);
   }
 
-  async function finish(withTest: boolean) {
+  async function finish(goToSignUp: boolean) {
     setBusy(true);
     setError(null);
     const picked = serializeAnswers(answers);
-
-    if (withTest) {
-      try {
-        const categories = await api.categories();
-        const first = categories.flatMap((c) => c.topics).find((t) => t.stageCount > 0);
-        trackOnboarding(picked);
-        finishOnboarding(picked);
-        if (router.canDismiss()) router.dismissAll();
-        router.replace('/');
-        if (first) {
-          router.push({ pathname: '/stage/[topicId]/[stage]', params: { topicId: first.id, stage: 1 } });
-        }
-        return;
-      } catch {
-        setBusy(false);
-        setError('Could not load your first practice test. Check your connection and try again, or look around first.');
-        return;
-      }
-    }
-
     trackOnboarding(picked);
     finishOnboarding(picked);
-    if (router.canDismiss()) router.dismissAll();
-    router.replace('/');
+
+    if (goToSignUp && !isSignedIn()) {
+      router.replace({ pathname: '/register', params: { next: 'pricing' } });
+      return;
+    }
+
+    router.replace('/pricing');
   }
 
   return (
@@ -263,7 +247,6 @@ export default function OnboardingScreen() {
                     />
                   </Animated.View>
                 ))}
-                <Text style={styles.languageNote}>More supported languages will be added soon.</Text>
               </View>
             </ScrollView>
           </>
@@ -280,9 +263,6 @@ export default function OnboardingScreen() {
                       <OptionCard choice={choice} selected={answer?.id === choice.id} onPress={() => choose(step, choice)} />
                     </Animated.View>
                   ))}
-                  {step === 'language' && (
-                    <Text style={styles.languageNote}>More supported languages will be added soon.</Text>
-                  )}
                 </View>
               ) : (
                 <ReminderPreview />
@@ -307,8 +287,19 @@ export default function OnboardingScreen() {
           </>
         ) : step === 'ready' ? (
           <>
-            <Button size="large" label="Start Practice Test" onPress={() => finish(true)} loading={busy} />
-            <Button size="large" label="Look Around First" variant="secondary" onPress={() => finish(false)} disabled={busy} />
+            <Button size="large" label="Continue to Sign Up" onPress={() => finish(true)} loading={busy} />
+            <Button
+              size="large"
+              label="I Already Have an Account"
+              variant="secondary"
+              onPress={() => {
+                const picked = serializeAnswers(answers);
+                trackOnboarding(picked);
+                finishOnboarding(picked);
+                router.replace({ pathname: '/sign-in', params: { next: 'pricing' } });
+              }}
+              disabled={busy}
+            />
           </>
         ) : (
           <Button size="large" label="Continue" onPress={next} disabled={isQuestion(step) && !answer} />
@@ -331,23 +322,25 @@ type DiProps = {
   cheers: number;
 };
 
-/** One DI for every step, so it smoothly travels between the middle and the top-left corner. */
+/** One DI for every step, emerging smoothly from the screen and gliding to the top-left corner. */
 function Di({ area, small, big, centred, raised, talking, cheers }: DiProps) {
   const reduceMotion = useReducedMotion();
-  const rise = useSharedValue(reduceMotion ? 1 : 0);
+  const emerge = useSharedValue(reduceMotion ? 1 : 0);
   const corner = useSharedValue(centred ? 0 : 1);
   const raisedVal = useSharedValue(raised ? 1 : 0);
 
   useEffect(() => {
-    if (!reduceMotion) rise.set(withDelay(100, withSpring(1, { damping: 13, stiffness: 110 })));
-  }, [reduceMotion, rise]);
+    if (!reduceMotion) {
+      emerge.set(withDelay(80, withTiming(1, { duration: 520, easing: Easing.out(Easing.cubic) })));
+    }
+  }, [emerge, reduceMotion]);
 
   useEffect(() => {
-    corner.set(withTiming(centred ? 0 : 1, { duration: reduceMotion ? 0 : MOVE_MS, easing: Easing.inOut(Easing.cubic) }));
+    corner.set(withTiming(centred ? 0 : 1, { duration: reduceMotion ? 0 : MOVE_MS, easing: Easing.out(Easing.cubic) }));
   }, [centred, corner, reduceMotion]);
 
   useEffect(() => {
-    raisedVal.set(withTiming(raised ? 1 : 0, { duration: reduceMotion ? 0 : 380, easing: Easing.out(Easing.cubic) }));
+    raisedVal.set(withTiming(raised ? 1 : 0, { duration: reduceMotion ? 0 : 420, easing: Easing.out(Easing.cubic) }));
   }, [raised, raisedVal, reduceMotion]);
 
   const middleX = (area.width - big) / 2;
@@ -356,13 +349,16 @@ function Di({ area, small, big, centred, raised, talking, cheers }: DiProps) {
 
   const style = useAnimatedStyle(() => {
     const t = corner.value;
+    const e = emerge.value;
     const baseY = interpolate(raisedVal.value, [0, 1], [middleY, raisedY]);
-    const scaleVal = interpolate(t, [0, 1], [interpolate(raisedVal.value, [0, 1], [1, 0.72]), small / big]);
+    const targetScale = interpolate(t, [0, 1], [interpolate(raisedVal.value, [0, 1], [1, 0.72]), small / big]);
+    const emergeScale = interpolate(e, [0, 1], [0.84, 1]);
     return {
+      opacity: interpolate(e, [0, 0.6, 1], [0, 1, 1], 'clamp'),
       transform: [
-        { translateX: middleX * (1 - t) + (raisedVal.value * (1 - t) * big * 0.14) },
-        { translateY: baseY * (1 - t) + (1 - rise.value) * area.height - Math.sin(t * Math.PI) * 24 },
-        { scale: scaleVal },
+        { translateX: middleX * (1 - t) + raisedVal.value * (1 - t) * big * 0.14 },
+        { translateY: baseY * (1 - t) + (1 - e) * 18 },
+        { scale: targetScale * emergeScale },
       ],
     };
   });
@@ -421,7 +417,6 @@ const styles = StyleSheet.create({
   beside: { justifyContent: 'center', alignItems: 'flex-start', marginTop: 6, paddingLeft: 14, paddingRight: 20 },
   options: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 12 },
   list: { gap: 10 },
-  languageNote: { fontSize: 12.5, color: UI.greyLight, textAlign: 'center', marginTop: 4 },
   footer: { width: '100%', maxWidth: COLUMN, alignSelf: 'center', gap: 10, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 16 },
   preview: { flexDirection: 'row', gap: 12, padding: 16, borderRadius: 16, borderWidth: 1.5, borderColor: UI.border, backgroundColor: UI.bg },
   previewIcon: { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: UI.accent },

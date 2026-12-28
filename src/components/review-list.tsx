@@ -35,10 +35,21 @@ const RESULT = {
   skipped: { label: 'Skipped', color: UI.grey },
 } as const;
 
-export function ReviewList({ title, items, onClose }: { title: string; items: ReviewItem[]; onClose: () => void }) {
+export function ReviewList({
+  title,
+  items,
+  forceTamil = false,
+  onClose,
+}: {
+  title: string;
+  items: ReviewItem[];
+  forceTamil?: boolean;
+  onClose: () => void;
+}) {
   const insets = useSafeAreaInsets();
   const gutter = useGutter(20);
   const { language } = useStore();
+  const displayLang = forceTamil ? 'ta' : language;
   const [filter, setFilter] = useState<Filter>('all');
   const shown = useMemo(() => items.filter((i) => filter === 'all' || resultOf(i) === filter), [items, filter]);
 
@@ -51,7 +62,7 @@ export function ReviewList({ title, items, onClose }: { title: string; items: Re
         <Text style={styles.title} numberOfLines={1}>
           {title}
         </Text>
-        <LanguageToggle />
+        {!forceTamil && <LanguageToggle />}
       </SafeAreaView>
       <FilterTabs
         tabs={[
@@ -76,7 +87,13 @@ export function ReviewList({ title, items, onClose }: { title: string; items: Re
               <Text style={styles.number}>
                 Question {item.number} · <Text style={{ color: result.color }}>{result.label}</Text>
               </Text>
-              <QuestionCard question={item.question} language={language} selected={item.selected} accepted={item.accepted} />
+              <QuestionCard
+                question={item.question}
+                language={displayLang}
+                forceTamil={forceTamil}
+                selected={item.selected}
+                accepted={item.accepted}
+              />
               {item.footer}
             </View>
           );

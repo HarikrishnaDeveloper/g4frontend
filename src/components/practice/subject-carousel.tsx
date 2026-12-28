@@ -230,9 +230,12 @@ function SubjectCard({
   const hintStyle = useAnimatedStyle(() => ({ opacity: interpolate(open.value, [0, 0.3], [1, 0], Extrapolation.CLAMP) }));
 
   const { name } = subject;
-  const railWidth = cardHeight - 120;
-  // Long names shrink to fit the rail (adjustsFontSizeToFit does nothing on web).
-  const titleSize = Math.min(46, railWidth / (name.length * (subject.tamil ? 1.05 : 0.86)));
+  const railWidth = Math.max(120, cardHeight - 76);
+  // Tamil glyphs are noticeably wider than Latin glyphs at the same fontSize.
+  // Combine a conservative width divisor with adjustsFontSizeToFit so the title
+  // never clips to "..." on small/medium phones.
+  const charFactor = subject.tamil ? 1.45 : 0.92;
+  const titleSize = Math.max(16, Math.min(40, railWidth / (Math.max(name.length, 4) * charFactor)));
 
   return (
     <Animated.View style={[{ width: step, height: itemHeight, alignItems: 'center' }, itemStyle]}>
@@ -283,11 +286,17 @@ function SubjectCard({
 
               {/* Title runs bottom-to-top up the card */}
               <Animated.View
-                style={[styles.titleRail, { width: railWidth, top: cardHeight / 2 - 30, left: -railWidth / 2 + 46 }, titleStyle]}
+                style={[styles.titleRail, { width: railWidth, top: (cardHeight - 64) / 2 - 10, left: -railWidth / 2 + 44 }, titleStyle]}
                 pointerEvents="none">
                 {/* Rotation lives on the inner view so the parallax transform doesn't replace it. */}
                 <View style={styles.titleRotate}>
-                  <Text maxFontSizeMultiplier={1.3} style={[styles.title, { fontSize: titleSize, letterSpacing: subject.tamil ? 0 : 3 }]} numberOfLines={1}>
+                  <Text
+                    maxFontSizeMultiplier={1.0}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.45}
+                    style={[styles.title, { fontSize: titleSize, letterSpacing: subject.tamil ? 0 : 2.5 }]}
+                    numberOfLines={1}
+                  >
                     {subject.tamil ? name : name.toUpperCase()}
                   </Text>
                 </View>
@@ -402,10 +411,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  titleRail: { position: 'absolute', height: 60 },
+  titleRail: { position: 'absolute', height: 64 },
   titleRotate: { flex: 1, justifyContent: 'center', transform: [{ rotate: '-90deg' }] },
   title: { fontWeight: '800', color: UI.bg },
-  cardBottom: { position: 'absolute', left: 92, right: 18, bottom: 46 },
+  cardBottom: { position: 'absolute', left: 84, right: 18, bottom: 44 },
   progressValue: { fontSize: 30, fontWeight: '700', color: UI.bg, textAlign: 'right', fontVariant: ['tabular-nums'] },
   progressLabel: { fontSize: 12.5, color: 'rgba(255,255,255,0.8)', textAlign: 'right' },
   progressTrack: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)', marginTop: 10, overflow: 'hidden' },

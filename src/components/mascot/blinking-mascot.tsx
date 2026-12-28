@@ -10,7 +10,6 @@ import Animated, {
   withDelay,
   withRepeat,
   withSequence,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 
@@ -106,17 +105,36 @@ export function BlinkingMascot({ size, talking = false, cheers = 0, style }: Pro
     if (!cheers) return;
     eyes.set(blinkOnce());
     if (reduceMotion) return;
-    hop.set(withSequence(withTiming(1.8, { duration: 170, easing: Easing.out(Easing.quad) }), withSpring(0, { damping: 7, stiffness: 190 })));
-    tilt.set(withSequence(withTiming(-9, { duration: 110 }), withTiming(9, { duration: 170 }), withTiming(-5, { duration: 140 }), withSpring(0)));
+    // Gentle acknowledgement pulse instead of a big jump.
+    hop.set(
+      withSequence(
+        withTiming(0.45, { duration: 160, easing: Easing.out(Easing.cubic) }),
+        withTiming(0, { duration: 260, easing: Easing.out(Easing.cubic) }),
+      ),
+    );
+    tilt.set(
+      withSequence(
+        withTiming(-4, { duration: 120, easing: Easing.out(Easing.quad) }),
+        withTiming(4, { duration: 160, easing: Easing.inOut(Easing.quad) }),
+        withTiming(0, { duration: 180, easing: Easing.out(Easing.cubic) }),
+      ),
+    );
   }, [cheers, eyes, hop, reduceMotion, tilt]);
 
   const onPress = useCallback(() => {
     eyes.set(blinkOnce());
-    if (!reduceMotion) hop.set(withSequence(withTiming(1, { duration: 140 }), withSpring(0, { damping: 6, stiffness: 180 })));
+    if (!reduceMotion) {
+      hop.set(
+        withSequence(
+          withTiming(0.35, { duration: 130, easing: Easing.out(Easing.cubic) }),
+          withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) }),
+        ),
+      );
+    }
   }, [eyes, hop, reduceMotion]);
 
   const bodyStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: -float.value * size * 0.03 - hop.value * size * 0.08 }, { rotate: `${tilt.value}deg` }],
+    transform: [{ translateY: -float.value * size * 0.015 - hop.value * size * 0.05 }, { rotate: `${tilt.value}deg` }],
   }));
   const halfStyle = useAnimatedStyle(() => ({ opacity: Math.round(eyes.value) === 1 ? 1 : 0 }));
   const closedStyle = useAnimatedStyle(() => ({ opacity: Math.round(eyes.value) === 2 ? 1 : 0 }));

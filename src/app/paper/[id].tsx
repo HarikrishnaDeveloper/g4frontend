@@ -14,6 +14,7 @@ import { UI } from '@/constants/ui';
 import { useGutter } from '@/hooks/use-gutter';
 import { useLoad } from '@/hooks/use-load';
 import { api } from '@/lib/api';
+import { canOpenPaper, useAccess } from '@/lib/access';
 import { playSound } from '@/lib/sounds';
 import { saveDraft, useStore, type TestMode } from '@/lib/store';
 
@@ -26,6 +27,7 @@ export default function PaperScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: paper, error, reload } = useLoad(id, () => api.paper(id));
   const { drafts, papers } = useStore();
+  const { isPremium } = useAccess();
   const [mode, setMode] = useState<TestMode>('exam');
   const gutter = useGutter(22);
   const [restarting, setRestarting] = useState(false);
@@ -37,11 +39,23 @@ export default function PaperScreen() {
   const minutes = Math.round((paper.questionCount * SECONDS_PER_QUESTION) / 60);
   const topics = [...paper.questions.reduce((m, q) => m.set(q.topic, (m.get(q.topic) ?? 0) + 1), new Map<string, number>())];
 
+  const locked = !canOpenPaper(paper.id, papers, isPremium);
+
   const open = () => {
+    if (locked) {
+      playSound('open');
+      router.push('/pricing');
+      return;
+    }
     playSound('open');
     router.push({ pathname: '/test/[id]', params: { id: paper.id } });
   };
   const start = () => {
+    if (locked) {
+      playSound('open');
+      router.push('/pricing');
+      return;
+    }
     const now = Date.now();
     saveDraft(paper.id, {
       mode,
@@ -121,9 +135,9 @@ export default function PaperScreen() {
           })}
         </View>
         <Button
-          label={draft ? 'Start again' : 'Start paper'}
-          variant={draft ? 'secondary' : 'primary'}
-          onPress={() => (draft ? setRestarting(true) : start())}
+          label={locked ? 'Unlock with Pro Pass' : draft ? 'Start again' : 'Start paper'}
+          variant={draft && !locked ? 'secondary' : 'primary'}
+          onPress={() => (locked ? router.push('/pricing') : draft ? setRestarting(true) : start())}
           style={{ marginTop: 14 }}
         />
 

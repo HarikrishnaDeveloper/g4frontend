@@ -42,7 +42,6 @@ export function OpeningScreen({ waitFor, onShown, onDone }: Props) {
   const reduceMotion = useReducedMotion();
   const settle = useSharedValue(reduceMotion ? 1 : 0);
   const pulse = useSharedValue(0);
-  const progress = useSharedValue(0);
 
   useEffect(() => {
     let active = true;
@@ -53,12 +52,10 @@ export function OpeningScreen({ waitFor, onShown, onDone }: Props) {
       settle.set(withDelay(120, withTiming(1, { duration: 700, easing: Easing.out(Easing.cubic) })));
       pulse.set(withDelay(300, withRepeat(withTiming(1, { duration: 2200, easing: Easing.out(Easing.quad) }), -1)));
     }
-    // Quick at first and slower later, so it never looks stuck.
-    progress.set(withTiming(1, { duration: MAX_MS, easing: Easing.out(Easing.poly(4)) }));
     return () => {
       active = false;
     };
-  }, [waitFor, onDone, progress, pulse, reduceMotion, settle]);
+  }, [waitFor, onDone, pulse, reduceMotion, settle]);
 
   const gradientStyle = useAnimatedStyle(() => ({ opacity: settle.value }));
   const liftStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -LIFT * settle.value }] }));
@@ -66,7 +63,6 @@ export function OpeningScreen({ waitFor, onShown, onDone }: Props) {
     opacity: interpolate(settle.value, [0.35, 1], [0, 1], 'clamp'),
     transform: [{ translateY: 18 * (1 - settle.value) }],
   }));
-  const barStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.value }] }));
 
   return (
     <Animated.View exiting={FadeOut.duration(260)} style={styles.screen}>
@@ -88,10 +84,6 @@ export function OpeningScreen({ waitFor, onShown, onDone }: Props) {
         <Text style={styles.name}>Radience Group 4</Text>
         <Text style={styles.tagline}>Practise today. Serve tomorrow.</Text>
       </Animated.View>
-
-      <View style={styles.track}>
-        <Animated.View style={[styles.bar, barStyle]} />
-      </View>
     </Animated.View>
   );
 }
@@ -118,6 +110,4 @@ const styles = StyleSheet.create({
   eyebrow: { fontSize: 11.5, fontWeight: '700', letterSpacing: 2.2, color: 'rgba(213,229,242,0.88)', marginBottom: 4, textAlign: 'center' },
   name: { fontSize: 30, fontWeight: '800', letterSpacing: -0.6, color: '#FFFFFF', textAlign: 'center' },
   tagline: { fontSize: 15.5, color: '#D5E5F2', marginTop: 6, textAlign: 'center' },
-  track: { position: 'absolute', bottom: 72, width: 108, height: 4, borderRadius: 2, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.22)' },
-  bar: { width: '100%', height: '100%', borderRadius: 2, backgroundColor: '#FFFFFF', transformOrigin: 'left' },
 });

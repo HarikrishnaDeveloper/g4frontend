@@ -24,6 +24,7 @@ import { Text } from '@/components/ui/text';
 import { UI } from '@/constants/ui';
 import { useLoad } from '@/hooks/use-load';
 import { api } from '@/lib/api';
+import { canOpenStage, useAccess } from '@/lib/access';
 import { localName } from '@/lib/language';
 import { MAX_STARS, categoryProgress, topicStages, type StageSummary } from '@/lib/progress';
 import { playSound } from '@/lib/sounds';
@@ -38,6 +39,7 @@ export default function CategoryScreen() {
   const insets = useSafeAreaInsets();
   const { data, error, reload } = useLoad('categories', api.categories);
   const { stars, language } = useStore();
+  const { isPremium, freeStageLimit } = useAccess();
   const category = data?.find((c) => c.id === id);
 
   const [pickedTopic, setPickedTopic] = useState<string | null>(null);
@@ -63,6 +65,11 @@ export default function CategoryScreen() {
   function openStage(stage: StageSummary) {
     if (stage.status === 'LOCKED') {
       setToast({ type: 'error', message: `Finish stage ${stage.stage - 1} to unlock this one` });
+      return;
+    }
+    if (!canOpenStage(topic.id, stage.stage, stars, isPremium, freeStageLimit)) {
+      playSound('open');
+      router.push('/pricing');
       return;
     }
     // Stay on this topic when coming back, even once it is complete.

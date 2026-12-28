@@ -17,16 +17,23 @@ import { MARKS_PER_QUESTION, formatClock, formatMarks } from '@/constants/exam';
 import { UI } from '@/constants/ui';
 import { useGutter } from '@/hooks/use-gutter';
 import { useStudyTime } from '@/hooks/use-study-time';
+import { authFetch, isSignedIn } from '@/lib/auth';
+import { effectiveQuestionLanguage, isTamilSubject } from '@/lib/language';
 import { playSound } from '@/lib/sounds';
 import { finishPaper, saveDraft, useStore, type PaperDraft } from '@/lib/store';
+import { currentStreak } from '@/lib/streak';
+import { useToday } from '@/hooks/use-today';
 import type { Letter, PaperDetail } from '@/types/api';
 
 export function PaperTest({ paper, initial }: { paper: PaperDetail; initial: PaperDraft }) {
   const insets = useSafeAreaInsets();
   const gutter = useGutter(20);
   useStudyTime();
-  const { language } = useStore();
+  const { language, stars, days } = useStore();
+  const today = useToday();
   const { questions } = paper;
+  const forceTamil = isTamilSubject(paper.subject) || isTamilSubject(paper.id);
+  const displayLang = effectiveQuestionLanguage(language, forceTamil);
   const [draft, setDraft] = useState(initial);
   const [phase, setPhase] = useState<'test' | 'result' | 'review'>('test');
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -53,10 +60,26 @@ export function PaperTest({ paper, initial }: { paper: PaperDetail; initial: Pap
     finished.current = true;
     playSound('fanfare');
     finishPaper(paper.id, correct, questions.length);
+    if (isSignedIn()) {
+      const totalStars = Object.values(stars).reduce((a, b) => a + b, 0);
+      const streakDays = currentStreak(days, today);
+      authFetch('/leaderboard/score', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          paperId: paper.id,
+          correct,
+          total: questions.length,
+          mode,
+          totalStars,
+          streakDays,
+        }),
+      }).catch(() => {});
+    }
     setSubmitOpen(false);
     setPaletteOpen(false);
     setPhase('result');
-  }, [paper.id, correct, questions.length]);
+  }, [paper.id, correct, questions.length, mode, stars, days, today]);
 
   useEffect(() => {
     if (phase !== 'test' || deadline === null) return;
@@ -98,6 +121,7 @@ export function PaperTest({ paper, initial }: { paper: PaperDetail; initial: Pap
     return (
       <ReviewList
         title={`${paper.year} ${paper.subject}`}
+        forceTamil={forceTamil}
         items={questions.map((q) => ({
           id: q.id,
           number: q.number,
@@ -168,7 +192,7 @@ export function PaperTest({ paper, initial }: { paper: PaperDetail; initial: Pap
           <Text style={styles.topic} numberOfLines={1}>
             {question.topic}
           </Text>
-          {question.textTa && question.textEn && <LanguageToggle />}
+          {!forceTamil && question.textTa && question.textEn && <LanguageToggle />}
           <Pressable onPress={() => setPaletteOpen(true)} style={styles.palette} hitSlop={6} accessibilityRole="button" accessibilityLabel="All questions">
             <Ionicons name="grid-outline" size={14} color={UI.accent} />
             <Text style={styles.paletteText}>
@@ -181,7 +205,8 @@ export function PaperTest({ paper, initial }: { paper: PaperDetail; initial: Pap
       <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={[styles.body, gutter]} showsVerticalScrollIndicator={false}>
         <QuestionCard
           question={question}
-          language={language}
+          language={displayLang}
+          forceTamil={forceTamil}
           selected={selected}
           accepted={revealed ? question.accepted : null}
           onSelect={revealed ? undefined : select}

@@ -20,19 +20,22 @@ export function OptionCard({ choice, selected, onPress }: Props) {
       <View style={[styles.icon, selected && styles.iconSelected]}>
         <Ionicons name={choice.icon} size={18} color={selected ? UI.bg : UI.accent} />
       </View>
-      <Text style={styles.label}>{choice.label}</Text>
-      {choice.hint && <Text style={styles.hint}>{choice.hint}</Text>}
+      <View style={styles.textWrap}>
+        <Text style={styles.label}>{choice.label}</Text>
+        {choice.hint && <Text style={styles.hint}>{choice.hint}</Text>}
+      </View>
       <Ionicons name={selected ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={selected ? UI.accent : UI.greyLight} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, paddingHorizontal: 14, paddingVertical: 9, borderWidth: 1.5, borderColor: UI.border, borderRadius: 14, backgroundColor: UI.bg },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1.5, borderColor: UI.border, borderRadius: 14, backgroundColor: UI.bg },
   selected: { borderColor: UI.accent, backgroundColor: UI.accentSoft },
   pressed: { transform: [{ scale: 0.98 }] },
   icon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: UI.accentSoft },
   iconSelected: { backgroundColor: UI.accent },
-  label: { flex: 1, fontSize: 16, fontWeight: '600', color: UI.text },
-  hint: { fontSize: 13.5, color: UI.grey },
+  textWrap: { flex: 1, justifyContent: 'center' },
+  label: { fontSize: 16, fontWeight: '600', color: UI.text },
+  hint: { fontSize: 13, color: UI.grey, marginTop: 1 },
 });

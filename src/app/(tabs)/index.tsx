@@ -1,17 +1,17 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AccountButton } from '@/components/account-button';
 import { FilterTabs } from '@/components/practice/filter-tabs';
 import { SubjectCarousel } from '@/components/practice/subject-carousel';
-import { StreakStrip } from '@/components/streak-strip';
 import { LanguageToggle } from '@/components/ui/language-toggle';
 import { EmptyState, LoadState } from '@/components/ui/load-state';
 import { Text } from '@/components/ui/text';
 import { categoryIcon, shortName } from '@/constants/categories';
 import { UI } from '@/constants/ui';
+import { COLUMN } from '@/hooks/use-gutter';
 import { useLoad } from '@/hooks/use-load';
 import { api } from '@/lib/api';
 import { categoryProgress } from '@/lib/progress';
@@ -41,6 +41,9 @@ export default function PracticeScreen() {
 
   const questions = rows.reduce((sum, r) => sum + r.progress.questions, 0);
   const earned = rows.reduce((sum, r) => sum + r.progress.earned, 0);
+  const completedStages = rows.reduce((sum, r) => sum + r.progress.completed, 0);
+  const totalStages = rows.reduce((sum, r) => sum + r.progress.total, 0);
+
   const cards = rows
     .filter((r) => filter === 'all' || r.category.subject === filter)
     .map(({ category, progress }) => ({
@@ -72,17 +75,34 @@ export default function PracticeScreen() {
 
   return (
     <View style={styles.screen}>
-      <SafeAreaView edges={['top']} style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Practice</Text>
-          <Text style={styles.sub}>
-            {questions.toLocaleString()} questions · {earned} ★
-          </Text>
+      {/* Matching soft-navy rounded hero header */}
+      <SafeAreaView edges={['top']} style={styles.heroHeader}>
+        <View style={styles.heroInner}>
+          <View style={styles.topRow}>
+            <View style={styles.titleBlock}>
+              <Text style={styles.title}>Practice</Text>
+              <Text style={styles.sub} numberOfLines={1}>
+                {questions.toLocaleString()} questions · {completedStages}/{totalStages} stages
+              </Text>
+            </View>
+            <LanguageToggle />
+          </View>
+
+          <View style={styles.statsRow}>
+            <View style={styles.statPill} accessible accessibilityLabel={`${earned} stars earned`}>
+              <View style={styles.starIconWrap}>
+                <Ionicons name="star" size={12} color="#FFFFFF" />
+              </View>
+              <Text style={styles.statText}>{earned.toLocaleString()} Stars</Text>
+            </View>
+            <View style={styles.statPillMuted}>
+              <Ionicons name="layers-outline" size={14} color={UI.accent} />
+              <Text style={styles.statTextMuted}>{rows.length} Units</Text>
+            </View>
+          </View>
         </View>
-        <LanguageToggle />
-        <AccountButton />
       </SafeAreaView>
-      <StreakStrip />
+
       <FilterTabs tabs={FILTERS} value={filter} onChange={setFilter} />
       {cards.length === 0 ? (
         <EmptyState onRetry={refresh}>No questions here yet. Please check back soon.</EmptyState>
@@ -96,7 +116,58 @@ export default function PracticeScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: UI.bg },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 22, paddingTop: 12 },
-  title: { fontSize: 28, fontWeight: '700', color: UI.text, letterSpacing: -0.5 },
-  sub: { fontSize: 14, color: UI.grey, marginTop: 3 },
+  heroHeader: {
+    backgroundColor: UI.accentSoft,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+    borderBottomWidth: 1,
+    borderColor: '#DCE6F0',
+  },
+  heroInner: {
+    width: '100%',
+    maxWidth: COLUMN,
+    alignSelf: 'center',
+    paddingHorizontal: 22,
+    paddingTop: 10,
+    paddingBottom: 14,
+    gap: 10,
+  },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  titleBlock: { flex: 1, minWidth: 0 },
+  title: { fontSize: 28, fontWeight: '800', color: UI.text, letterSpacing: -0.5 },
+  sub: { fontSize: 13, fontWeight: '500', color: UI.grey, marginTop: 2 },
+  statsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  statPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingLeft: 5,
+    paddingRight: 11,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: '#FFF7E0',
+    borderWidth: 1,
+    borderColor: '#F5C443',
+  },
+  starIconWrap: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#E59F00',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statText: { fontSize: 12.5, fontWeight: '800', color: '#7A5200', fontVariant: ['tabular-nums'] },
+  statPillMuted: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: UI.bg,
+    borderWidth: 1,
+    borderColor: UI.border,
+  },
+  statTextMuted: { fontSize: 12.5, fontWeight: '700', color: UI.accent },
 });

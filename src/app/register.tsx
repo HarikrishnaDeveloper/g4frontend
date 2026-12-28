@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 
 import { EMAIL_INPUT, ErrorBox, Field, FormScreen, isEmail, MIN_PASSWORD, TextLink, useSubmit, type FieldRef } from '@/components/form';
@@ -8,6 +8,7 @@ import { register } from '@/lib/auth';
 import { enterApp } from '@/lib/enter-app';
 
 export default function RegisterScreen() {
+  const { next } = useLocalSearchParams<{ next?: string }>();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -57,8 +58,11 @@ export default function RegisterScreen() {
       />
       <ErrorBox message={error} />
       <Button size="large" label="Create account" onPress={submit} loading={busy} disabled={!ready} />
-      <GoogleSection onSignedIn={enterApp} />
-      <TextLink label="Already have an account? Sign in" onPress={() => router.replace('/sign-in')} />
+      <GoogleSection onSignedIn={() => enterApp(next === 'pricing' ? 'pricing' : undefined)} />
+      <TextLink
+        label="Already have an account? Sign in"
+        onPress={() => router.replace(next === 'pricing' ? { pathname: '/sign-in', params: { next: 'pricing' } } : '/sign-in')}
+      />
     </FormScreen>
   );
 }

@@ -17,26 +17,39 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: UI.accent,
         tabBarInactiveTintColor: UI.grey,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         tabBarStyle: {
           borderTopWidth: 1,
           borderTopColor: UI.border,
           backgroundColor: UI.bg,
-          height: 68 + bottom,
+          height: 66 + bottom,
           paddingBottom: 8 + bottom,
           paddingTop: 6,
         },
-      }}>
+      }}
+    >
+      <Tabs.Screen
+        name="dashboard"
+        options={{
+          title: 'Home',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'home' : 'home-outline'} size={22} color={color as string} />
+          ),
+        }}
+      />
       <Tabs.Screen
         name="index"
         options={{
           title: 'Practice',
-          tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? 'book' : 'book-outline'} size={22} color={color as string} />,
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'book' : 'book-outline'} size={22} color={color as string} />
+          ),
         }}
       />
       <Tabs.Screen
         name="previous-year"
         options={{
-          title: 'Previous Year',
+          title: 'Papers',
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? 'document-text' : 'document-text-outline'} size={22} color={color as string} />
           ),
@@ -45,9 +58,18 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="leaderboard"
         options={{
-          title: 'Leaderboard',
+          title: 'Ranks',
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? 'trophy' : 'trophy-outline'} size={22} color={color as string} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Profile',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'person' : 'person-outline'} size={22} color={color as string} />
           ),
         }}
       />

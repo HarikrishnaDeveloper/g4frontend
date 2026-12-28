@@ -7,7 +7,16 @@ import { UI } from '@/constants/ui';
 import type { Language } from '@/lib/store';
 import type { PaperQuestion, PracticeQuestion } from '@/types/api';
 
-export function Explanation({ question, language }: { question: PracticeQuestion; language: Language }) {
+export function Explanation({
+  question,
+  language,
+  forceTamil = false,
+}: {
+  question: PracticeQuestion;
+  language: Language;
+  forceTamil?: boolean;
+}) {
+  const text = forceTamil ? question.explanationTa : language === 'ta' ? question.explanationTa : question.explanationEn;
   return (
     <View style={styles.card}>
       <View style={styles.titleRow}>
@@ -17,7 +26,7 @@ export function Explanation({ question, language }: { question: PracticeQuestion
           <Text style={styles.title}>Di explains</Text>
         </View>
       </View>
-      <Text style={styles.body}>{language === 'ta' ? question.explanationTa : question.explanationEn}</Text>
+      <Text style={styles.body}>{text}</Text>
       {question.reference && <Text style={styles.reference}>{question.reference}</Text>}
     </View>
   );

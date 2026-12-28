@@ -21,22 +21,25 @@ type Content = {
 type Props = {
   question: Content;
   language: Language;
+  /** When true (General Tamil subject), always render Tamil text and options only. */
+  forceTamil?: boolean;
   selected: Letter | null;
   /** The right options, once the answer may be shown. */
   accepted: Letter[] | null;
   onSelect?: (letter: Letter) => void;
 };
 
-/** The question in the reader's language, or in the only one the paper has. */
-function localize(q: Content, language: Language) {
+/** The question in the reader's language, or always Tamil for Tamil subjects. */
+function localize(q: Content, language: Language, forceTamil = false) {
   const tamil = { text: q.textTa, options: q.optionsTa };
+  if (forceTamil) return tamil;
   const english = { text: q.textEn, options: q.optionsEn };
   const [first, second] = language === 'ta' ? [tamil, english] : [english, tamil];
   return first.text ? first : second;
 }
 
-export function QuestionCard({ question, language, selected, accepted, onSelect }: Props) {
-  const { text, options } = localize(question, language);
+export function QuestionCard({ question, language, forceTamil = false, selected, accepted, onSelect }: Props) {
+  const { text, options } = localize(question, language, forceTamil);
   const long = (text?.length ?? 0) > 180;
 
   return (

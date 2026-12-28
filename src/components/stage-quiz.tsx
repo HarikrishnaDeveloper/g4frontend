@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,7 +17,8 @@ import { Text } from '@/components/ui/text';
 import { UI } from '@/constants/ui';
 import { useGutter } from '@/hooks/use-gutter';
 import { useStudyTime } from '@/hooks/use-study-time';
-import { localName } from '@/lib/language';
+import { canOpenStage, useAccess } from '@/lib/access';
+import { effectiveQuestionLanguage, isTamilSubject, localName } from '@/lib/language';
 import { starsFor } from '@/lib/progress';
 import { playSound } from '@/lib/sounds';
 import { saveStage, stageKey, useStore, type Answers } from '@/lib/store';
@@ -29,6 +31,7 @@ export function StageQuiz({ detail }: { detail: StageDetail }) {
   const gutter = useGutter(20);
   useStudyTime();
   const { language, stars: saved } = useStore();
+  const { isPremium, freeStageLimit } = useAccess();
   const { questions } = detail;
 
   const [phase, setPhase] = useState<'quiz' | 'done' | 'review'>('quiz');
@@ -53,9 +56,14 @@ export function StageQuiz({ detail }: { detail: StageDetail }) {
   }, [phase]);
 
   const question = questions[index];
+  const forceTamil =
+    isTamilSubject(detail.category?.id) ||
+    isTamilSubject(detail.category?.nameEn) ||
+    isTamilSubject(detail.id);
+  const displayLang = effectiveQuestionLanguage(language, forceTamil);
   const correct = questions.filter((q) => answers[q.id] === q.answer).length;
   const stars = starsFor(correct, questions.length);
-  const name = localName(detail, language);
+  const name = localName(detail, displayLang);
 
   function check(letter: Letter | null) {
     if (checked) return;
@@ -94,13 +102,14 @@ export function StageQuiz({ detail }: { detail: StageDetail }) {
     return (
       <ReviewList
         title={`Stage ${detail.stage} answers`}
+        forceTamil={forceTamil}
         items={questions.map((q, i) => ({
           id: q.id,
           number: i + 1,
           question: q,
           accepted: [q.answer],
           selected: answers[q.id] ?? null,
-          footer: <Explanation question={q} language={language} />,
+          footer: <Explanation question={q} language={displayLang} forceTamil={forceTamil} />,
         }))}
         onClose={() => setPhase('done')}
       />
@@ -120,11 +129,17 @@ export function StageQuiz({ detail }: { detail: StageDetail }) {
         elapsedSeconds={elapsed}
         onNext={
           hasNext
-            ? () =>
+            ? () => {
+                const nextStage = detail.stage + 1;
+                if (!canOpenStage(detail.id, nextStage, saved, isPremium, freeStageLimit)) {
+                  router.replace('/pricing');
+                  return;
+                }
                 router.replace({
                   pathname: '/stage/[topicId]/[stage]',
-                  params: { topicId: detail.id, stage: detail.stage + 1 },
-                })
+                  params: { topicId: detail.id, stage: nextStage },
+                });
+              }
             : null
         }
         onRetry={retry}
@@ -136,37 +151,95 @@ export function StageQuiz({ detail }: { detail: StageDetail }) {
   }
 
   const right = picked === question.answer;
+  const segmented = questions.length <= 16;
+  const progressPct = ((index + (checked ? 1 : 0)) / questions.length) * 100;
+
   return (
     <View style={styles.screen}>
-      <SafeAreaView edges={['top']} style={[styles.header, gutter]}>
-        <View style={styles.topRow}>
-          <Pressable onPress={() => setLeaving(true)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Leave stage">
-            <Ionicons name="close" size={24} color={UI.grey} />
-          </Pressable>
-          <View style={styles.track}>
-            <View style={[styles.fill, { width: `${((index + (checked ? 1 : 0)) / questions.length) * 100}%` }]} />
+      <StatusBar style="light" />
+      <View style={styles.headerPanel}>
+        <SafeAreaView edges={['top']} style={[styles.header, gutter]}>
+          <View style={styles.topRow}>
+            <Pressable
+              onPress={() => setLeaving(true)}
+              style={styles.closeBtn}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Leave stage"
+            >
+              <Ionicons name="close" size={20} color={UI.bg} />
+            </Pressable>
+
+            <View style={styles.stageIdentity}>
+              <Text style={styles.stageEyebrow}>STAGE {detail.stage}</Text>
+              <Text style={styles.stageTitle} numberOfLines={1}>
+                {name}
+              </Text>
+            </View>
+
+            <View style={styles.counterPill}>
+              <Text style={styles.counterCurrent}>{index + 1}</Text>
+              <Text style={styles.counterTotal}>/{questions.length}</Text>
+            </View>
           </View>
-          <LanguageToggle />
-        </View>
-        <View style={styles.metaRow}>
-          <Text style={styles.tag} numberOfLines={1}>
-            {name}
-          </Text>
-          <Text style={styles.meta}>
-            Stage {detail.stage} · {LEVEL[question.difficulty]} · {index + 1}/{questions.length}
-          </Text>
-        </View>
-      </SafeAreaView>
+
+          {segmented ? (
+            <View style={styles.segmentRow}>
+              {questions.map((q, i) => {
+                const isCurrent = i === index;
+                const isPast = i < index || (isCurrent && checked);
+                const isRight = isPast && answers[q.id] === q.answer;
+                const color = isRight
+                  ? '#4ADE80'
+                  : isPast
+                    ? '#F87171'
+                    : isCurrent
+                      ? UI.flame
+                      : 'rgba(255,255,255,0.22)';
+                return (
+                  <View
+                    key={q.id}
+                    style={[
+                      styles.segment,
+                      { backgroundColor: color },
+                      isCurrent && !checked && styles.segmentCurrent,
+                    ]}
+                  />
+                );
+              })}
+            </View>
+          ) : (
+            <View style={styles.track}>
+              <View style={[styles.fill, { width: `${progressPct}%` }]} />
+            </View>
+          )}
+
+          <View style={styles.metaRow}>
+            <View style={styles.metaLeft}>
+              <View style={styles.levelBadge}>
+                <View style={styles.levelDot} />
+                <Text style={styles.levelText}>{LEVEL[question.difficulty]}</Text>
+              </View>
+              <View style={styles.scoreBadge}>
+                <Ionicons name="checkmark-circle" size={13} color="#4ADE80" />
+                <Text style={styles.scoreText}>{correct}</Text>
+              </View>
+            </View>
+            {!forceTamil ? <LanguageToggle /> : null}
+          </View>
+        </SafeAreaView>
+      </View>
 
       <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={[styles.body, gutter]} showsVerticalScrollIndicator={false}>
         <QuestionCard
           question={question}
-          language={language}
+          language={displayLang}
+          forceTamil={forceTamil}
           selected={picked}
           accepted={checked ? [question.answer] : null}
           onSelect={checked ? undefined : setPicked}
         />
-        {checked && <Explanation question={question} language={language} />}
+        {checked && <Explanation question={question} language={displayLang} forceTamil={forceTamil} />}
       </ScrollView>
 
       {checked ? (
@@ -204,13 +277,82 @@ export function StageQuiz({ detail }: { detail: StageDetail }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: UI.bg },
-  header: { paddingTop: 8 },
+  headerPanel: {
+    backgroundColor: UI.accent,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
+  },
+  header: { paddingTop: 10, paddingBottom: 14 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  track: { flex: 1, height: 9, borderRadius: 5, backgroundColor: UI.border, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: 5, backgroundColor: UI.accent },
-  metaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 14 },
-  tag: { flexShrink: 1, fontSize: 12, fontWeight: '700', color: UI.accent, backgroundColor: UI.accentSoft, paddingVertical: 5, paddingHorizontal: 10, borderRadius: UI.radius, overflow: 'hidden' },
-  meta: { flexShrink: 0, fontSize: 12, fontWeight: '600', color: UI.grey },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stageIdentity: { flex: 1, alignItems: 'center' },
+  stageEyebrow: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+    color: 'rgba(255,255,255,0.72)',
+  },
+  stageTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: UI.bg,
+    marginTop: 1,
+  },
+  counterPill: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+  },
+  counterCurrent: { fontSize: 14, fontWeight: '800', color: UI.bg, fontVariant: ['tabular-nums'] },
+  counterTotal: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.72)', fontVariant: ['tabular-nums'] },
+
+  segmentRow: { flexDirection: 'row', gap: 4, marginTop: 14 },
+  segment: { flex: 1, height: 5, borderRadius: 3 },
+  segmentCurrent: { height: 6, marginTop: -0.5 },
+
+  track: { flex: 1, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.22)', overflow: 'hidden', marginTop: 14 },
+  fill: { height: '100%', borderRadius: 3, backgroundColor: UI.flame },
+
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginTop: 12,
+  },
+  metaLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  levelBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    paddingVertical: 4,
+    paddingHorizontal: 9,
+    borderRadius: 8,
+  },
+  levelDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: UI.flame },
+  levelText: { fontSize: 11.5, fontWeight: '700', color: UI.bg },
+  scoreBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+  },
+  scoreText: { fontSize: 11.5, fontWeight: '700', color: UI.bg, fontVariant: ['tabular-nums'] },
+
   body: { paddingTop: 20, paddingBottom: 24 },
   footer: { paddingTop: 12, gap: 12, borderTopWidth: 1, borderTopColor: UI.border },
   skip: { fontSize: 13.5, fontWeight: '600', color: UI.grey },
